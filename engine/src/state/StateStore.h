@@ -56,6 +56,7 @@ private:
 
   std::string root_;
   std::string suffix_;
+  std::string tempDir_; // --temp-files-dir, where unfinished files are staged
   std::optional<sqlite::Database> transfers_;
 };
 

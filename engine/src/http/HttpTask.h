@@ -150,12 +150,17 @@ private:
   // Where the bytes are: in --temp-files-dir (if configured) or the final
   // path plus --incomplete-suffix while this task's own file is unfinished.
   std::string diskPath() const;
+  // This task's unfinished file is in --temp-files-dir.
+  bool staged() const;
   bool isStagedPath(const std::string& targetPath) const;
   std::string stagedPathFor(const std::string& targetPath,
                             const std::string& suffix) const;
   std::string relocatedPath(const std::string& dir) const;
   // The suffix a stored record's file carries, or nullopt when it is gone.
   std::optional<std::string> storedSuffix(const std::string& path) const;
+  // Where that file is: staged, or beside `path` when it began without a cache.
+  std::string storedPath(const std::string& path,
+                         const std::string& suffix) const;
   // With --continue, takes over the record of the unfinished file an earlier
   // task left at `path`, when that file is still there.
   bool holds(const TransferRecord& record) const;
@@ -216,6 +221,9 @@ private:
   std::string tempDir_;
   bool owned_ = false;     // the output file belongs to this task
   bool published_ = false; // moved to final path_
+  // The unfinished file sits beside path_: the task began before a
+  // --temp-files-dir was set, and its bytes are not moved into the cache.
+  bool inPlace_ = false;
   std::string suffix_;     // on the unfinished file; see diskPath()
   bool ranged_ = true;  // the server honours byte ranges
   bool single_ = false; // one connection only

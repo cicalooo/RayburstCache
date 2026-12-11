@@ -71,12 +71,6 @@ class EngineProcess:
     def add_uri(self, uri: str, options: dict[str, str] | None = None) -> str:
         return str(self.rpc.call("aria2.addUri", [[uri], options or {}]))
 
-    def add_torrent(
-        self, torrent: Path, options: dict[str, str] | None = None
-    ) -> str:
-        encoded = base64.b64encode(torrent.read_bytes()).decode()
-        return str(self.rpc.call("aria2.addTorrent", [encoded, [], options or {}]))
-
     def add_metalink(
         self, metalink: Path, options: dict[str, str] | None = None
     ) -> list[str]:

@@ -71,6 +71,11 @@ std::error_code moveFileAcrossVolumes(const std::string& from,
 // --temp-files-dir of these options, or empty when downloads are written in
 // place. A task pins the directory it stages in among its own options.
 std::string resolveTempFilesDir(const class Options& options);
+// Where an unfinished `targetPath` is staged in `tempDir`: one directory per
+// destination directory (a hash of its absolute path) keeps equal names apart.
+std::string stagedPath(const std::string& tempDir,
+                       const std::string& targetPath,
+                       const std::string& suffix);
 bool fileExists(const std::string& path);
 // How auto-file-renaming numbers a name: aria2's "name.1.ext", or the
 // "name (1).ext" of browsers and file managers.

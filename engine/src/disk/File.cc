@@ -410,10 +410,11 @@ void cleanupEmptyParents(const fs::path& file, const std::string& cleanupRoot)
   if (error) {
     return;
   }
+  // Only directories below the root, never a sibling sharing its prefix.
+  const auto below = (top / "").native();
   for (auto dir = fs::absolute(file, error).parent_path();
        !error && dir != top && dir.has_relative_path() &&
-       dir.native().starts_with(top.native()) && fs::is_empty(dir, error) &&
-       !error;
+       dir.native().starts_with(below) && fs::is_empty(dir, error) && !error;
        dir = dir.parent_path()) {
     fs::remove(dir, error);
   }
@@ -490,6 +491,21 @@ std::string resolveTempFilesDir(const Options& options)
 {
   return options.blank("temp-files-dir") ? std::string()
                                          : options.get("temp-files-dir");
+}
+
+std::string stagedPath(const std::string& tempDir,
+                       const std::string& targetPath, const std::string& suffix)
+{
+  std::error_code ec;
+  const auto absParent =
+      toUtf8(fs::absolute(toPath(targetPath), ec).parent_path());
+  uint64_t hash = 14695981039346656037ULL; // FNV-1a, 64-bit
+  for (unsigned char c : absParent) {
+    hash ^= c;
+    hash *= 1099511628211ULL;
+  }
+  const auto filename = toUtf8(toPath(targetPath).filename()) + suffix;
+  return joinPath(joinPath(tempDir, fmt::format("{:016x}", hash)), filename);
 }
 
 std::string

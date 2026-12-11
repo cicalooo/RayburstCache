@@ -35,7 +35,7 @@ std::string readText(const fs::path& path)
 }
 } // namespace
 
-TEST_CASE("a staged file moves to its destination and frees its staging directory")
+TEST_CASE("a staged file moves to its destination and frees its staging dir")
 {
   const auto root = freshDirectory("rayburstcache-test-move");
   const auto cache = root / "cache";
@@ -97,8 +97,21 @@ TEST_CASE("--temp-files-dir is resolved from the task's options")
   CHECK(resolveTempFilesDir(task).empty());
   global->set("temp-files-dir", "/mnt/FAST/rayburst/inprogress");
   CHECK(resolveTempFilesDir(task) == "/mnt/FAST/rayburst/inprogress");
-  // A task pins the directory it staged in; a later global change does not move it.
+  // A task pins its staging directory; a later global change does not move it.
   task.set("temp-files-dir", "/mnt/FAST/rayburst/inprogress");
   global->set("temp-files-dir", "/other/cache");
   CHECK(resolveTempFilesDir(task) == "/mnt/FAST/rayburst/inprogress");
+}
+
+TEST_CASE("each destination directory stages in its own cache directory")
+{
+  const auto a = stagedPath("/cache", "/downloads/a/file.bin", "");
+  const auto b = stagedPath("/cache", "/downloads/b/file.bin", "");
+  // Same name, different destinations: never the same staged file.
+  CHECK(a != b);
+  CHECK(fs::path(a).filename() == "file.bin");
+  CHECK(fs::path(a).parent_path().parent_path() == fs::path("/cache"));
+  // Stable across calls and engine restarts: the record finds its file again.
+  CHECK(stagedPath("/cache", "/downloads/a/file.bin", "") == a);
+  CHECK(stagedPath("/cache", "/downloads/a/file.bin", ".part") == a + ".part");
 }

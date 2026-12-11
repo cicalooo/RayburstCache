@@ -345,25 +345,17 @@ bool HttpTask::isStagedPath(const std::string& targetPath) const
 std::string HttpTask::stagedPathFor(const std::string& targetPath,
                                     const std::string& suffix) const
 {
-  std::error_code ec;
-  const auto absParent =
-      toUtf8(fs::absolute(toPath(targetPath), ec).parent_path());
-  uint64_t hash = 14695981039346656037ULL;
-  for (unsigned char c : absParent) {
-    hash ^= c;
-    hash *= 1099511628211ULL;
-  }
-  const auto subdir = fmt::format("{:016x}", hash);
-  const auto filename = toUtf8(toPath(targetPath).filename()) + suffix;
-  return joinPath(joinPath(tempDir_, subdir), filename);
+  return stagedPath(tempDir_, targetPath, suffix);
 }
 
 std::string HttpTask::diskPath() const
 {
-  if (owned_ && !published_ && isStagedPath(path_)) {
-    return stagedPathFor(path_, suffix_);
-  }
-  return path_ + suffix_;
+  return staged() ? stagedPathFor(path_, suffix_) : path_ + suffix_;
+}
+
+bool HttpTask::staged() const
+{
+  return owned_ && !published_ && !inPlace_ && isStagedPath(path_);
 }
 
 HttpTask::~HttpTask()
@@ -517,6 +509,7 @@ void HttpTask::start()
       suffix_ = *suffix;
       owned_ = true;
       published_ = false;
+      inPlace_ = storedPath(path_, suffix_) == path_ + suffix_;
       etag_ = record->etag;
       lastModified_ = record->lastModified;
       planner_.setLength(record->totalLength);
@@ -1227,6 +1220,7 @@ bool HttpTask::decidePath(Worker& worker)
     suffix_ = storedSuffix(record->path).value_or("");
     owned_ = true;
     published_ = false;
+    inPlace_ = storedPath(path_, suffix_) == path_ + suffix_;
     const auto same = [](const std::string& stored, const std::string& now) {
       return stored.empty() || now.empty() || stored == now;
     };
@@ -1298,6 +1292,7 @@ bool HttpTask::decidePath(Worker& worker)
   suffix_ = suffix;
   owned_ = true;
   published_ = false;
+  inPlace_ = false;
   // The unfinished file stays where it started even if --temp-files-dir
   // changes before the task resumes: the session keeps the task's own value.
   if (isStagedPath(path_) && !options().hasOwn("temp-files-dir")) {
@@ -1317,10 +1312,7 @@ std::optional<std::string> HttpTask::storedSuffix(const std::string& path) const
     if (fileExists(stagedPathFor(path, ""))) {
       return std::string();
     }
-    if (!suffix.empty() && fileExists(path + suffix)) {
-      return suffix;
-    }
-    return std::nullopt;
+    // Begun before the cache was set: the file is beside its destination.
   }
   if (!suffix.empty() && fileExists(path + suffix)) {
     return suffix;
@@ -1329,6 +1321,15 @@ std::optional<std::string> HttpTask::storedSuffix(const std::string& path) const
     return std::string();
   }
   return std::nullopt;
+}
+
+std::string HttpTask::storedPath(const std::string& path,
+                                 const std::string& suffix) const
+{
+  if (isStagedPath(path) && fileExists(stagedPathFor(path, suffix))) {
+    return stagedPathFor(path, suffix);
+  }
+  return path + suffix;
 }
 
 // A record stands for the unfinished bytes of one file on disk. One that covers
@@ -1345,11 +1346,15 @@ bool HttpTask::holds(const TransferRecord& record) const
     end = std::max(end, range.second);
   }
   const auto suffix = storedSuffix(record.path);
-  if (!suffix || fileSize(record.path + *suffix) >= end) {
+  if (!suffix) {
+    return true;
+  }
+  const auto file = storedPath(record.path, *suffix);
+  if (fileSize(file) >= end) {
     return true;
   }
   log::info("{}: {} is shorter than its record; it is downloaded again",
-            gidText(gid()), record.path + *suffix);
+            gidText(gid()), file);
   return false;
 }
 
@@ -2099,6 +2104,7 @@ void HttpTask::finishSuccess()
 bool HttpTask::publish()
 {
   const auto from = diskPath();
+  const auto cleanupRoot = staged() ? tempDir_ : std::string();
   // A file that appeared under the final name meanwhile is not replaced
   // unless overwriting is allowed.
   if (fileExists(path_) && !options().flag("allow-overwrite")) {
@@ -2118,7 +2124,6 @@ bool HttpTask::publish()
   }
   const auto to = path_;
   const bool overwrite = options().flag("allow-overwrite");
-  const auto cleanupRoot = isStagedPath(to) ? tempDir_ : std::string();
   const auto remoteTime = remoteTime_;
   const bool applyRemoteTime = remoteTime > 0 && options().flag("remote-time");
   ++pendingWrites_;
@@ -2457,6 +2462,7 @@ void HttpTask::loadProgress()
     suffix_ = *suffix;
     owned_ = true;
     published_ = false;
+    inPlace_ = storedPath(path_, suffix_) == path_ + suffix_;
     planner_.setLength(record->totalLength);
     planner_.restore(record->completed);
   }
@@ -2488,8 +2494,7 @@ std::optional<TransferRecord> HttpTask::storedRecord()
 // the same destination.
 void HttpTask::discardState()
 {
-  if (phase_ != Phase::Done && owned_ && !published_ && !path_.empty() &&
-      isStagedPath(path_)) {
+  if (phase_ != Phase::Done && !path_.empty() && staged()) {
     if (engine().writing(path_, gid())) {
       return;
     }
@@ -2520,7 +2525,7 @@ std::optional<Task::Moves> HttpTask::relocation(const std::string& dir) const
   if (!path_.empty() && fileExists(diskPath())) {
     const auto nextPath = relocatedPath(dir);
     const auto nextDiskPath =
-        (owned_ && !published_ && isStagedPath(nextPath))
+        (owned_ && !published_ && !inPlace_ && isStagedPath(nextPath))
             ? stagedPathFor(nextPath, suffix_)
             : nextPath + suffix_;
     if (!samePath(diskPath(), nextDiskPath)) {

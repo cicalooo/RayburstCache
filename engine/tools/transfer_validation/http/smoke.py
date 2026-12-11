@@ -36,8 +36,7 @@ def validate(run: RunDirectory, engine_path: Path | None) -> dict[str, object]:
         cli_dir.mkdir()
         cli_state = run.state / "cli"
         command = [
-            str(engine.engine), "--no-conf=true", "--enable-dht=false",
-            "--bt-port-mapping=false", "--file-allocation=none",
+            str(engine.engine), "--no-conf=true", "--file-allocation=none",
             "--stream-max-connections=1", "--max-tries=1",
             f"--state-dir={cli_state}", f"--dir={cli_dir}", uri,
         ]

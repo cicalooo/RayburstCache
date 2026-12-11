@@ -69,7 +69,8 @@ std::string defaultStateDirectory()
 
 StateStore::StateStore(Engine& engine)
     : root_(engine.global().get("state-dir")),
-      suffix_(engine.global().get("incomplete-suffix"))
+      suffix_(engine.global().get("incomplete-suffix")),
+      tempDir_(resolveTempFilesDir(engine.global()))
 {
   if (root_.empty()) {
     root_ = defaultStateDirectory();
@@ -104,20 +105,31 @@ sqlite::Database& StateStore::transfers()
 
 // Records outlive removed downloads while their files remain; a file deleted
 // since then takes its record along. A missing directory may be a drive that
-// is not mounted yet, so its records stay.
+// is not mounted yet, so its records stay; the staging directory as well.
 void StateStore::forgetDeletedFiles()
 try {
   auto& db = *transfers_;
   std::vector<std::string> gone;
+  std::error_code error;
+  const bool staging = !tempDir_.empty();
+  if (staging && !fs::is_directory(toPath(tempDir_), error)) {
+    return;
+  }
+  const auto present = [this, staging](const std::string& path) {
+    const auto stored = [&](const std::string& suffix) {
+      return fileExists(path + suffix) ||
+             (staging && fileExists(stagedPath(tempDir_, path, suffix)));
+    };
+    return stored("") || (!suffix_.empty() && stored(suffix_));
+  };
   sqlite::Statement query(db, "SELECT gid,path FROM downloads");
   while (query.step()) {
     const auto path = query.text(1);
     const auto parent = toPath(path).parent_path();
-    std::error_code error;
     if (parent.empty() || !fs::is_directory(parent, error)) {
       continue;
     }
-    if (!fileExists(path) && (suffix_.empty() || !fileExists(path + suffix_))) {
+    if (!present(path)) {
       gone.push_back(query.text(0));
     }
   }

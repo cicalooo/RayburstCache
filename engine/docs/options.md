@@ -17,6 +17,7 @@ configuration file, where no shell expands it.
 | `-d`, `--dir` | PATH | `.` | Directory to store downloaded files. |
 | `-o`, `--out` | PATH |  | File name of the downloaded file, relative to --dir. |
 | `-i`, `--input-file` | PATH |  | Read URIs and per-task options from FILE ('-' for stdin). |
+| `-Z`, `--force-sequential` | flag | `false` | Start one task per command-line URI instead of treating them as mirrors. |
 | `-j`, `--max-concurrent-downloads` | VALUE | `5` | Maximum number of parallel downloads. |
 | `-c`, `--continue` | flag | `false` | Continue a partially downloaded file: one this engine left unfinished from its record, any other from its size. Without it, a file this engine left unfinished is still continued when the server shows it unchanged (same length, ranges, and a strong ETag or Last-Modified). |
 | `-V`, `--check-integrity` | flag | `false` | Verify existing data with piece hashes or --checksum. |
@@ -26,7 +27,7 @@ configuration file, where no shell expands it.
 | `--conf-path` | PATH |  | Configuration file (default: $XDG_CONFIG_HOME/aria2/aria2.conf). |
 | `--no-conf` | flag | `false` | Do not load a configuration file. |
 | `-v`, `--version` | flag | `false` | Print the version and exit. |
-| `-h`, `--help` | VALUE | `#basic` | Print help for a tag (#basic, #http, #bittorrent, #ed2k, #media, #rpc, #advanced, #all) or a keyword. |
+| `-h`, `--help` | VALUE | `#basic` | Print help for a tag (#basic, #http, #file, #metalink, #media, #rpc, #advanced, #all) or a keyword. |
 
 ## HTTP, HTTPS and SFTP
 
@@ -87,6 +88,7 @@ configuration file, where no shell expands it.
 
 | Option | Value | Default | Description |
 | --- | --- | --- | --- |
+| `--temp-files-dir` | PATH |  | Temporary directory for incomplete downloads before moving to --dir. |
 | `--allow-overwrite` | flag | `false` | Restart from scratch when the output file exists. |
 | `--auto-file-renaming` | flag | `true` | Use a numbered name when the output file exists. |
 | `--incomplete-suffix` | VALUE |  | Suffix of unfinished HTTP, FTP and SFTP files, removed when they complete (for example .part). |
@@ -95,52 +97,6 @@ configuration file, where no shell expands it.
 | `--remove-control-file` | flag | `false` | Ignore stored progress and start over. |
 | `--force-save` | flag | `false` | Save the task in the session even when it is finished. |
 | `--save-not-found` | flag | `true` | Save tasks that failed with 404 in the session. |
-| `-O`, `--index-out` | VALUE |  | INDEX=PATH output path for a torrent file; repeatable. |
-
-## BitTorrent
-
-| Option | Value | Default | Description |
-| --- | --- | --- | --- |
-| `-T`, `--torrent-file` | PATH |  | Torrent file to download. |
-| `--follow-torrent` | `true` \| `mem` \| `false` | `true` | Start downloaded .torrent files as tasks (mem: without saving them). |
-| `--select-file` | VALUE |  | Indexes of files to download, e.g. 1-5,8. |
-| `-S`, `--show-files` | flag | `false` | Print the files of a torrent or metalink and exit. |
-| `--pause-metadata` | flag | `false` | Pause magnet tasks after metadata until files are selected. |
-| `--listen-port` | VALUE | `6881` | Port for TCP and uTP peers. |
-| `--enable-dht` | flag | `true` | Use the DHT. |
-| `--enable-peer-exchange` | flag | `true` | Use peer exchange. |
-| `--bt-enable-lpd` | flag | `true` | Use local peer discovery. |
-| `--bt-port-mapping` | flag | `true` | Map listening ports with UPnP and NAT-PMP. |
-| `--bt-encryption` | `preferred` \| `required` \| `disabled` | `preferred` | Peer encryption policy. |
-| `--bt-transport` | `tcp` \| `utp` \| `both` | `both` | Peer transports. |
-| `--bt-tracker` | VALUE |  | Additional comma-separated tracker URIs. |
-| `--bt-exclude-tracker` | VALUE |  | Comma-separated tracker URIs to remove, or *. |
-| `--bt-max-peers` | VALUE | `100` | Peer connections per torrent (0: unlimited). |
-| `--bt-max-connections` | VALUE | `500` | Peer connections in total. |
-| `--bt-max-uploads` | VALUE | `20` | Upload slots in total. |
-| `--bt-max-uploads-per-torrent` | VALUE | `4` | Upload slots per torrent. |
-| `-u`, `--max-upload-limit` | SIZE | `0` | Upload speed limit per task in bytes/s (0: unlimited). |
-| `--max-overall-upload-limit` | SIZE | `0` | Total upload speed limit in bytes/s (0: unlimited). |
-| `--seed-ratio` | VALUE | `1.0` | Stop seeding at this share ratio (0: no ratio limit). |
-| `--seed-time` | VALUE |  | Stop seeding after this many minutes. |
-| `--bt-seed-unverified` | flag | `false` | Seed existing files without hash checking. |
-| `--bt-super-seeding` | flag | `false` | Use super seeding. |
-| `--bt-first-last-piece-first` | flag | `false` | Download the first and last piece of each file first. |
-| `--bt-file-priority` | VALUE |  | INDEX=off\|normal\|high\|top,... file priorities. |
-| `-Z`, `--force-sequential` | flag | `false` | Command line: one task per URI. BitTorrent: download pieces in order. |
-| `--hash-check-only` | flag | `false` | Check data and stop. |
-| `--detach-share-only` | flag | `false` | Seeding does not count toward --max-concurrent-downloads. |
-| `--bt-external-ip` | VALUE |  | External IP address reported to trackers. |
-| `--bt-external-port` | VALUE | `0` | External port reported to trackers (0: listening port). |
-| `--bt-interface` | VALUE |  | Comma-separated interfaces or addresses for peers. |
-| `--bt-proxy` | VALUE |  | Proxy for peers and trackers: http://, socks4://, socks5://. |
-| `--bt-anonymous-mode` | flag | `false` | Hide client identity from peers and trackers. |
-| `--bt-user-agent` | VALUE | `qBittorrent/5.2.3` | User agent sent to trackers. |
-| `--bt-peer-id-prefix` | VALUE | `-qB5230-` | Peer ID prefix. |
-| `--bt-peer-blocklist` | PATH |  | Blocklist of peer IP ranges (eMule DAT, P2P or CIDR). |
-| `--bt-blocklist-scope` | `peers` \| `peers-and-trackers` \| `all` | `peers` | Connections checked against the blocklist. |
-| `--bt-rate-limit-overhead` | flag | `false` | Count protocol overhead against speed limits. |
-| `--bt-dht-bootstrap-nodes` | VALUE | `dht.libtorrent.org:25401,dht.transmissionbt.com:6881,router.bittorrent.com:6881,router.utorrent.com:6881` | DHT bootstrap nodes. |
 
 ## Metalink
 
@@ -148,20 +104,8 @@ configuration file, where no shell expands it.
 | --- | --- | --- | --- |
 | `-M`, `--metalink-file` | PATH |  | Metalink file to download. |
 | `--follow-metalink` | `true` \| `mem` \| `false` | `true` | Start downloaded .metalink files as tasks. |
-
-## ED2K
-
-| Option | Value | Default | Description |
-| --- | --- | --- | --- |
-| `--ed2k-server` | VALUE |  | Comma-separated HOST:PORT servers. |
-| `--ed2k-server-list` | PATH |  | server.met file or a list of HOST:PORT lines. |
-| `--ed2k-node-list` | PATH |  | nodes.dat file to bootstrap Kad. |
-| `--ed2k-listen-port` | VALUE | `4662` | TCP port for clients (0: any). |
-| `--ed2k-udp-listen-port` | VALUE | `4672` | UDP port for Kad and clients (0: any). |
-| `--ed2k-port-mapping` | flag | `true` | Forward the ED2K ports with UPnP. |
-| `--ed2k-upload-slots` | VALUE | `3` | Upload slots in total. |
-| `--ed2k-max-connections` | VALUE | `100` | Client connections in total. |
-| `--ed2k-preview-priority` | flag | `false` | Download the first and last parts first. |
+| `--select-file` | VALUE |  | Indexes of Metalink files to download, e.g. 1-5,8. |
+| `-S`, `--show-files` | flag | `false` | Print the files of a Metalink and exit. |
 
 ## HLS and DASH
 
@@ -218,4 +162,3 @@ configuration file, where no shell expands it.
 | `--on-download-stop` | PATH |  | Command run when a download stops for any reason. |
 | `--on-download-complete` | PATH |  | Command run when a download completes. |
 | `--on-download-error` | PATH |  | Command run when a download fails. |
-| `--on-bt-download-complete` | PATH |  | Command run when a torrent finishes downloading (before seeding ends). |
