@@ -3,8 +3,10 @@
 
 Needs only the engine and Python: a loopback server that honours byte ranges.
 Checks that a download is staged and then published, that pausing, resuming
-and restarting the engine keep its bytes, that a task begun without a cache
-resumes in place, and that cancelling frees the cache.
+and restarting the engine keep its bytes, that cancelling frees the cache,
+that downloads stay in the cache they began in when the cache is changed,
+that a task begun without a cache resumes in place, and that the record of a
+deleted download is forgotten.
 """
 
 from __future__ import annotations
@@ -186,6 +188,32 @@ def validate(run: RunDirectory, engine_path: Path | None) -> dict[str, object]:
             raise RuntimeError("Cancel published its partial file")
         results["cancel"] = "cache freed"
 
+        # A new cache leaves started downloads where they are staged, across a
+        # restart too: the saved queue holds two, and the second one is added
+        # after the first has opened the resume records.
+        newer = run.root / "temp-files-new"
+        newer.mkdir()  # as the desktop app does before starting the engine
+        queued = engine.add_uri(uri, {**LIMIT, "out": "queued.bin"})
+        queued_kept = pause_halfway(engine, queued)
+        gid = engine.add_uri(uri, {**LIMIT, "out": "pinned.bin"})
+        kept = pause_halfway(engine, gid)
+        engine.rpc.call("aria2.saveSession")
+        engine.stop()
+        engine.start(["--temp-files-dir=" + str(newer)] + with_session)
+        for task, size in ((queued, queued_kept), (gid, kept)):
+            restored = engine.rpc.wait_status(task, "paused")
+            if int(restored["completedLength"]) != size:
+                raise RuntimeError(
+                    f"Changing the cache lost progress: {size} -> {restored['completedLength']}"
+                )
+        resume_keeping(engine, queued, queued_kept)
+        resume_keeping(engine, gid, kept)
+        check_published("queued.bin")
+        check_published("pinned.bin")
+        if newer.exists() and files_below(newer):
+            raise RuntimeError(f"Downloads moved to the new cache: {files_below(newer)}")
+        results["changedCache"] = {"keptBytes": [queued_kept, kept]}
+
         # A download begun without a cache resumes in place once one is set.
         engine.stop()
         engine.start(with_session)
@@ -198,6 +226,35 @@ def validate(run: RunDirectory, engine_path: Path | None) -> dict[str, object]:
         resume_keeping(engine, gid, kept)
         check_published("in-place.bin")
         results["inPlace"] = {"keptBytes": kept}
+
+        # A removed download keeps its record while its file remains; once the
+        # file is deleted, the next engine forgets the record.
+        engine.stop()
+        engine.start(with_session)
+        gid = engine.add_uri(uri, {**LIMIT, "out": "deleted.bin"})
+        pause_halfway(engine, gid)
+        engine.rpc.call("aria2.remove", [gid])
+        engine.rpc.wait_status(gid, "removed")
+        engine.stop()
+        for leftover in engine.download_dir.glob("deleted.bin*"):
+            leftover.unlink()
+        forgotten = "Forgot resume data of 1 deleted file(s)"
+        before = engine.engine_log.read_text(encoding="utf-8", errors="replace").count(forgotten)
+        engine.start(cached + with_session)
+        gid = engine.add_uri(uri, {**LIMIT, "out": "after.bin"})  # opens the records
+        wait_progress(engine, gid)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            log = engine.engine_log.read_text(encoding="utf-8", errors="replace")
+            if log.count(forgotten) > before:
+                break
+            time.sleep(0.05)
+        else:
+            raise RuntimeError("The record of a deleted download was kept")
+        engine.rpc.call("aria2.changeOption", [gid, {"max-download-limit": "0"}])
+        engine.rpc.wait_complete(gid, 30)
+        check_published("after.bin")
+        results["forgetDeleted"] = "record dropped"
 
         log = engine.engine_log.read_text(encoding="utf-8", errors="replace")
         if "shorter than its record" in log:

@@ -54,6 +54,7 @@ private:
   sqlite::Database& transfers();
   void forgetDeletedFiles();
 
+  Engine& engine_;
   std::string root_;
   std::string suffix_;
   std::string tempDir_; // --temp-files-dir, where unfinished files are staged

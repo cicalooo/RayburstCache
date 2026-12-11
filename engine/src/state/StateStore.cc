@@ -7,6 +7,8 @@
 #include "core/Engine.h"
 #include "disk/File.h"
 
+#include <boost/asio/post.hpp>
+
 #include <cstdlib>
 
 #ifdef _WIN32
@@ -68,7 +70,8 @@ std::string defaultStateDirectory()
 }
 
 StateStore::StateStore(Engine& engine)
-    : root_(engine.global().get("state-dir")),
+    : engine_(engine),
+      root_(engine.global().get("state-dir")),
       suffix_(engine.global().get("incomplete-suffix")),
       tempDir_(resolveTempFilesDir(engine.global()))
 {
@@ -98,14 +101,18 @@ sqlite::Database& StateStore::transfers()
         "total_length INTEGER NOT NULL, completed_length INTEGER NOT NULL, "
         "completed_ranges TEXT NOT NULL, "
         "updated_at INTEGER NOT NULL DEFAULT (unixepoch()));");
-    forgetDeletedFiles();
+    // Opened while the first saved task is added: sweep once all are, so
+    // that the records of tasks still in the queue are kept.
+    boost::asio::post(engine_.io(), [this] { forgetDeletedFiles(); });
   }
   return *transfers_;
 }
 
 // Records outlive removed downloads while their files remain; a file deleted
 // since then takes its record along. A missing directory may be a drive that
-// is not mounted yet, so its records stay; the staging directory as well.
+// is not mounted yet, so its records stay; the staging directory as well. A
+// task still in the engine keeps its record: it finds its own file, staged in
+// the directory it pinned, which may not be today's --temp-files-dir.
 void StateStore::forgetDeletedFiles()
 try {
   auto& db = *transfers_;
@@ -126,7 +133,8 @@ try {
   while (query.step()) {
     const auto path = query.text(1);
     const auto parent = toPath(path).parent_path();
-    if (parent.empty() || !fs::is_directory(parent, error)) {
+    if (parent.empty() || !fs::is_directory(parent, error) ||
+        engine_.find(query.text(0))) {
       continue;
     }
     if (!present(path)) {
