@@ -389,7 +389,7 @@ watch(
     const current = () => active && !closing
     phase.value = 'hidden'
     entering.value = true
-    await view.setTitle(`${t('task.new-task')} - Rayburst`).catch(() => undefined)
+    await view.setTitle(`${t('task.new-task')} - RayburstCache`).catch(() => undefined)
     if (!current()) return
     await measureScreen()
     if (!current()) return

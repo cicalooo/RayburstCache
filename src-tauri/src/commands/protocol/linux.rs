@@ -4,11 +4,11 @@ use crate::error::AppError;
 use gio::{glib, prelude::*, AppInfo, DesktopAppInfo};
 use std::path::{Path, PathBuf};
 
-pub const DESKTOP_ID: &str = "Rayburst.desktop";
+pub const DESKTOP_ID: &str = "RayburstCache.desktop";
 /// The entry Rayburst writes for an executable no installed entry runs, such
 /// as an AppImage. A user entry named like the installed one would replace it,
 /// menu item included (rayburst-connect#106).
-const HANDLER_ID: &str = "rayburst-handler.desktop";
+const HANDLER_ID: &str = "rayburstcache-handler.desktop";
 pub const PROTOCOLS: [&str; 1] = ["rayburst"];
 const DEFAULTS: &str = "Default Applications";
 
@@ -108,7 +108,7 @@ impl Associations {
         let keyfile = glib::KeyFile::new();
         for (key, value) in [
             ("Type", "Application"),
-            ("Name", "Rayburst"),
+            ("Name", "RayburstCache"),
             ("Exec", self.command.as_str()),
             ("Icon", "rayburst"),
             ("Terminal", "false"),

@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
     <section class="panel-card" :style="{ transformOrigin: origin }">
       <header class="panel-header" @mousedown="startDrag">
         <img class="panel-logo" src="/logo.svg" alt="" draggable="false" />
-        <span class="panel-title">Rayburst</span>
+        <span class="panel-title">RayburstCache</span>
         <span v-if="update" class="panel-speeds">
           <span>↓ {{ bytesToSize(update.stat.downloadSpeed) }}/s</span>
           <span v-if="update.stat.uploadSpeed > 0">↑ {{ bytesToSize(update.stat.uploadSpeed) }}/s</span>

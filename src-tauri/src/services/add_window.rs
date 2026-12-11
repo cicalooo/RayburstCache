@@ -449,7 +449,7 @@ pub(crate) fn secondary_window_config(
         .ok_or(tauri::Error::WindowNotFound)?;
     config.label = label.to_owned();
     config.url = WebviewUrl::default();
-    config.title = "Rayburst".to_owned();
+    config.title = "RayburstCache".to_owned();
     config.min_width = None;
     config.min_height = None;
     config.x = None;

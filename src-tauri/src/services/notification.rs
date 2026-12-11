@@ -218,7 +218,7 @@ pub fn linux_notification_identity() -> LinuxNotificationIdentity {
     LinuxNotificationIdentity {
         app_name: "rayburst",
         icon: "rayburst",
-        desktop_entry: "Rayburst",
+        desktop_entry: "RayburstCache",
         urgency: notify_rust::Urgency::Normal,
     }
 }
@@ -626,7 +626,7 @@ pub fn register_app_identity(app: &tauri::AppHandle) {
             .config()
             .product_name
             .clone()
-            .unwrap_or_else(|| "Rayburst".into());
+            .unwrap_or_else(|| "RayburstCache".into());
         key.set_value("DisplayName", &name)?;
         key.set_value("IconUri", &icon.to_string_lossy().into_owned())?;
         Ok(())
@@ -864,7 +864,7 @@ mod tests {
         let identity = linux_notification_identity();
         assert_eq!(identity.app_name, "rayburst");
         assert_eq!(identity.icon, "rayburst");
-        assert_eq!(identity.desktop_entry, "Rayburst");
+        assert_eq!(identity.desktop_entry, "RayburstCache");
         assert_eq!(identity.urgency, notify_rust::Urgency::Normal);
     }
 }

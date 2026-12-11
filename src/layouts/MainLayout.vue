@@ -752,10 +752,10 @@ onMounted(async () => {
         Copy: t('app.menu-copy'),
         Paste: t('app.menu-paste'),
         'Select All': t('app.menu-select-all'),
-        'Hide Rayburst': t('app.hide'),
+        'Hide RayburstCache': t('app.hide'),
         'Hide Others': t('app.hide-others'),
         'Show All': t('app.unhide'),
-        'Quit Rayburst': t('app.quit'),
+        'Quit RayburstCache': t('app.quit'),
       },
     })
   } catch (e) {
@@ -796,7 +796,7 @@ onUnmounted(() => {
       <!-- The brand sits where the sidebar begins; its mark lines up with the navigation icons. -->
       <h2 class="sidebar-brand" data-tauri-drag-region>
         <img class="sidebar-brand-mark" src="/logo.svg" alt="" width="25" height="25" draggable="false" />
-        <span class="sidebar-brand-name">Rayburst</span>
+        <span class="sidebar-brand-name">RayburstCache</span>
       </h2>
     </div>
     <AppSidebar

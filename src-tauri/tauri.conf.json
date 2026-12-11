@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Rayburst",
-  "identifier": "dev.aninsomniacy.rayburst",
+  "productName": "RayburstCache",
+  "mainBinaryName": "rayburstcache",
+  "identifier": "dev.cicalooo.rayburstcache",
   "build": {
     "beforeDevCommand": {
       "script": "pnpm build:native-launcher && node node_modules/vite/bin/vite.js",
@@ -15,7 +16,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Rayburst",
+        "title": "RayburstCache",
         "width": 1068,
         "height": 680,
         "minWidth": 373,
@@ -35,8 +36,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "AnInsomniacy",
-    "copyright": "Copyright (c) 2025-present AnInsomniacy",
+    "publisher": "cicalooo",
+    "copyright": "Copyright (c) 2025-present AnInsomniacy; RayburstCache changes (c) 2026-present cicalooo",
+    "shortDescription": "Download manager with an IDM-style temp cache",
     "createUpdaterArtifacts": false,
     "externalBin": ["binaries/aria2-next", "generated-binaries/rayburst-browser-launcher"],
     "resources": [
@@ -113,7 +115,7 @@
   },
   "plugins": {
     "updater": {
-      "endpoints": ["https://github.com/AnInsomniacy/rayburst/releases/download/updater/latest.json"],
+      "endpoints": ["https://github.com/cicalooo/RayburstCache/releases/download/updater/latest.json"],
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc2MjEwNDUzQTk3OUM2NDUKUldSRnhubXBVd1FoZHUxeWtoRGJFblZaZ3V3UWZMQTYwL29CQTNySWxQMForTDA2YjN1Mk50Sk4K"
     },
     "deep-link": {

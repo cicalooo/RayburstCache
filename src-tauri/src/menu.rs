@@ -12,10 +12,10 @@ pub fn build_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, tauri::Error> {
     // to open the in-app AboutPanel instead of the bare native panel.
     let app_menu = Submenu::with_items(
         app,
-        "Rayburst",
+        "RayburstCache",
         true,
         &[
-            &MenuItem::with_id(app, "about", "About Rayburst", true, None::<&str>)?,
+            &MenuItem::with_id(app, "about", "About RayburstCache", true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
             &MenuItem::with_id(
                 app,
@@ -34,7 +34,13 @@ pub fn build_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, tauri::Error> {
             // from within that WebView's own message dispatch and AppKit
             // aborted on Cmd+Q (#822). This item quits like the tray does,
             // after the event returns.
-            &MenuItem::with_id(app, "quit-app", "Quit Rayburst", true, Some("CmdOrCtrl+Q"))?,
+            &MenuItem::with_id(
+                app,
+                "quit-app",
+                "Quit RayburstCache",
+                true,
+                Some("CmdOrCtrl+Q"),
+            )?,
         ],
     )?;
 

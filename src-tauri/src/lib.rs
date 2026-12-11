@@ -683,7 +683,7 @@ pub fn run() {
     // GTK names the window after the program: its Wayland app ID and X11
     // class, which shells match to `Rayburst.desktop` for the icon (#745).
     #[cfg(target_os = "linux")]
-    gio::glib::set_prgname(Some("Rayburst"));
+    gio::glib::set_prgname(Some("RayburstCache"));
 
     let log_level = read_log_level();
     let log_control = log_policy::LogLevelControl::new(log_level);

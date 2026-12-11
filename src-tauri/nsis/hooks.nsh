@@ -16,7 +16,7 @@
   SetOutPath "$INSTDIR"
   ${If} $R0 != 0
     DetailPrint "$R1"
-    Abort "Rayburst could not stop the installed processes. $R1"
+    Abort "RayburstCache could not stop the installed processes. $R1"
   ${EndIf}
 !macroend
 
@@ -45,7 +45,7 @@
   !if "${section}" == "URLAssociations"
     WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.${suffix}" "URL Protocol" ""
   !endif
-  WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.${suffix}" "" "Rayburst ${association}"
+  WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.${suffix}" "" "RayburstCache ${association}"
   WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.${suffix}\DefaultIcon" "" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
   WriteRegStr SHCTX "Software\Classes\${BUNDLEID}.${suffix}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   WriteRegStr SHCTX "Software\${BUNDLEID}\Capabilities\${section}" "${association}" "${BUNDLEID}.${suffix}"

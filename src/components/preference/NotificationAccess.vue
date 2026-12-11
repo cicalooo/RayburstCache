@@ -41,7 +41,10 @@ async function refresh() {
 async function sendTest() {
   testing.value = true
   try {
-    await invoke('send_app_system_notification', { title: 'Rayburst', body: t('preferences.notification-test-body') })
+    await invoke('send_app_system_notification', {
+      title: 'RayburstCache',
+      body: t('preferences.notification-test-body'),
+    })
   } catch (error) {
     message.error(getErrorMessage(error))
   } finally {

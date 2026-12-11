@@ -16,7 +16,7 @@ const { t } = useI18n()
 const { isWindows } = usePlatform()
 const message = useAppMessage()
 const { status, pending, busy, refreshAll, setDefault } = useProtocolHandlers()
-const options = computed(() => [{ key: 'rayburst' as const, label: 'Rayburst [rayburst://]' }])
+const options = computed(() => [{ key: 'rayburst' as const, label: 'RayburstCache [rayburst://]' }])
 const labels = computed(() => ({
   current: t('preferences.association-current'),
   other: t('preferences.association-other'),

@@ -1,7 +1,7 @@
 [package]
 name = "rayburst"
 version = "4.1.3"
-description = "Redefining the open-source download manager"
+description = "Download manager with an IDM-style temp cache (a Rayburst fork)"
 authors = ["AnInsomniacy"]
 license = "MIT"
 edition = "2021"

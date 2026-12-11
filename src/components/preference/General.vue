@@ -348,7 +348,7 @@ onMounted(async () => {
             <template #trigger>
               <button
                 class="sysinfo-ver-badge"
-                @click="copyVersionToClipboard(`Rayburst v${sysAppVersion}`, 'Rayburst')"
+                @click="copyVersionToClipboard(`RayburstCache v${sysAppVersion}`, 'RayburstCache')"
               >
                 <span class="sysinfo-ver-value">v{{ sysAppVersion || '\u2014' }}</span>
                 <svg class="sysinfo-ver-copy" width="14" height="14" viewBox="0 0 24 24" fill="none">

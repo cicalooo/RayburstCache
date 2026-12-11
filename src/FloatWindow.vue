@@ -93,7 +93,7 @@ const label = computed(() => {
     case 'drop':
       return t('task.drop-to-add')
     default:
-      return 'Rayburst'
+      return 'RayburstCache'
   }
 })
 /** How far a queue that waits got, under its sign. */
@@ -109,7 +109,7 @@ const fill = computed(() => (face.value === 'drop' ? 100 : Math.min(state.value.
 
 const tooltip = computed(() => {
   const stat = update.value?.stat
-  if (!stat) return 'Rayburst'
+  if (!stat) return 'RayburstCache'
   const { kind, count, progress } = state.value
   return [
     showsSpeed.value || face.value === 'idle' ? '' : label.value,

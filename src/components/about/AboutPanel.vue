@@ -90,13 +90,13 @@ const links = computed(() => [
     key: 'github',
     label: 'GitHub',
     icon: LogoGithub,
-    url: 'https://github.com/AnInsomniacy/rayburst',
+    url: 'https://github.com/cicalooo/RayburstCache',
   },
   {
     key: 'release',
     label: t('about.release'),
     icon: RocketOutline,
-    url: 'https://github.com/AnInsomniacy/rayburst/releases',
+    url: 'https://github.com/cicalooo/RayburstCache/releases',
   },
   {
     key: 'support',
@@ -140,17 +140,17 @@ function openUrl(url: string) {
 
       <!-- Logo -->
       <div class="about-logo entrance" style="--entrance: 0">
-        <img :src="brandLogo" alt="Rayburst" width="96" height="96" />
+        <img :src="brandLogo" alt="RayburstCache" width="96" height="96" />
       </div>
 
       <!-- Title -->
-      <div class="about-title entrance" style="--entrance: 1">Rayburst</div>
+      <div class="about-title entrance" style="--entrance: 1">RayburstCache</div>
 
       <!-- Version Badges (stacked, prominent) -->
       <div class="about-versions entrance" style="--entrance: 1">
         <MTooltip>
           <template #trigger>
-            <button class="version-badge" @click="copyToClipboard(`Rayburst v${appVersion}`, 'Rayburst')">
+            <button class="version-badge" @click="copyToClipboard(`RayburstCache v${appVersion}`, 'RayburstCache')">
               <span class="version-label">{{ t('about.app-version') }}</span>
               <span class="version-value">v{{ appVersion }}</span>
               <svg class="copy-icon" width="14" height="14" viewBox="0 0 24 24" fill="none">

@@ -29,12 +29,12 @@ beforeEach(() => {
 })
 
 describe('association settings', () => {
-  it('keeps the Rayburst repair action available after a failed query', async () => {
+  it('keeps the RayburstCache repair action available after a failed query', async () => {
     invoke.mockResolvedValue({ state: 'error', handler: null, error: 'native failure', canChange: true })
     const wrapper = mount(PreferenceAssociations)
     await flushPromises()
-    expect(wrapper.text()).toContain('Rayburst [rayburst://]')
-    const repair = wrapper.get('button[aria-label="Rayburst [rayburst://]: preferences.association-repair"]')
+    expect(wrapper.text()).toContain('RayburstCache [rayburst://]')
+    const repair = wrapper.get('button[aria-label="RayburstCache [rayburst://]: preferences.association-repair"]')
     expect(repair.attributes('disabled')).toBeUndefined()
     await repair.trigger('click')
     await flushPromises()

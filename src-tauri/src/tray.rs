@@ -407,7 +407,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<TrayMenuState, Box<dyn std::error::
     let _tray = TrayIconBuilder::with_id("rayburst")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("Rayburst")
+        .tooltip("RayburstCache")
         .icon(tray_icon_image())
         .icon_as_template(TRAY_ICON_IS_TEMPLATE)
         .on_tray_icon_event(|tray, event| {

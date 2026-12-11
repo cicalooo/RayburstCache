@@ -57,10 +57,10 @@ fn tray_title_for_speed(tray_speedometer: bool, download_speed: u64, upload_spee
 /// Tooltip of the tray icon: the speeds while anything is active.
 fn tray_tooltip(num_active: u64, download_speed: u64, upload_speed: u64) -> String {
     if num_active == 0 {
-        return "Rayburst".into();
+        return "RayburstCache".into();
     }
     format!(
-        "Rayburst\n↓ {}/s  ↑ {}/s",
+        "RayburstCache\n↓ {}/s  ↑ {}/s",
         compact_size(download_speed),
         compact_size(upload_speed)
     )
@@ -512,10 +512,10 @@ mod tests {
 
     #[test]
     fn tray_tooltip_shows_speeds_only_while_active() {
-        assert_eq!(tray_tooltip(0, 0, 0), "Rayburst");
+        assert_eq!(tray_tooltip(0, 0, 0), "RayburstCache");
         assert_eq!(
             tray_tooltip(2, 1_572_864, 1024),
-            "Rayburst\n↓ 1.5M/s  ↑ 1K/s"
+            "RayburstCache\n↓ 1.5M/s  ↑ 1K/s"
         );
     }
 

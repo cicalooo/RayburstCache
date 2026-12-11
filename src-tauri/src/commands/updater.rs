@@ -16,7 +16,11 @@ const METADATA_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20)
 const METADATA_MAX_SIZE: u64 = 1024 * 1024;
 /// Largest accepted update package.
 const PACKAGE_MAX_SIZE: u64 = 1024 * 1024 * 1024;
-const UPDATER_BASE_URL: &str = "https://github.com/AnInsomniacy/rayburst/releases/download/updater";
+const UPDATER_BASE_URL: &str =
+    "https://github.com/cicalooo/RayburstCache/releases/download/updater";
+/// RayburstCache updates by rebuilding from source (see the README).
+const UPDATES_DISABLED: bool = true;
+const UPDATES_DISABLED_MESSAGE: &str = "RayburstCache does not update itself: pull the cache branch of https://github.com/cicalooo/RayburstCache and rebuild";
 
 /// Serializable update metadata returned to the frontend.
 #[derive(Debug, Clone, Serialize)]
@@ -254,7 +258,7 @@ fn build_updater(
         .is_none_or(str::is_empty)
     {
         return Err(AppError::Updater(
-            "Rayburst update signing is not configured".into(),
+            "RayburstCache update signing is not configured".into(),
         ));
     }
     let endpoint =
@@ -358,6 +362,11 @@ pub async fn check_for_update(
         "updater:check channel={channel} proxy={}",
         redact_proxy_for_log(&proxy)
     );
+    // RayburstCache publishes no signed updates: installing upstream Rayburst's
+    // would replace the cache build, so updates come from a rebuild instead.
+    if UPDATES_DISABLED {
+        return Err(AppError::Updater(UPDATES_DISABLED_MESSAGE.into()));
+    }
     let proxy = crate::commands::proxy::resolve(proxy);
     let state = app.state::<Arc<DownloadedUpdate>>();
     let generation = state.check_generation.fetch_add(1, AtomicOrdering::SeqCst) + 1;

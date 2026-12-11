@@ -73,7 +73,7 @@ impl ksni::Tray for NativeTray {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if model.title.is_empty() {
-            "Rayburst".into()
+            "RayburstCache".into()
         } else {
             model.title.clone()
         }
