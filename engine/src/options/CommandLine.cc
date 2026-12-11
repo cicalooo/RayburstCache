@@ -142,8 +142,7 @@ std::string helpText(std::string_view topic)
       result += "        Default: " + std::string(spec.defaultValue) + "\n";
     }
   }
-  result += "\nTags: #basic #http #file #bittorrent #metalink #ed2k #media "
-            "#rpc #advanced #all\n";
+  result += "\nTags: #basic #http #file #metalink #media #rpc #advanced #all\n";
   return result;
 }
 

@@ -46,7 +46,7 @@ bool MediaJob::recoverPublication()
     return false;
   if (publication->output != snapshot().path ||
       publication->staging !=
-          publication->output + "." + gid + ".media-partial")
+          utf8(nativePath(taskDirectory) / (gid + ".media-partial")))
     throw std::runtime_error(
         "Media output options changed during finalization");
   auto matches = [&](const std::string& path) {

@@ -46,8 +46,6 @@ TEST_CASE("values are validated and canonicalised")
   CHECK_THROWS_AS(options.set("check-certificate", "yes"), Error);
   CHECK_THROWS_AS(options.set("media", "flv"), Error);
   CHECK_THROWS_AS(options.set("no-such-option", "1"), Error);
-  options.set("listen-port", "6881-6999");
-  CHECK(options.get("listen-port") == "6881");
 }
 
 TEST_CASE("retired aria2 options are mapped or ignored")
@@ -56,8 +54,13 @@ TEST_CASE("retired aria2 options are mapped or ignored")
   options.set("stream-max-connections", "4");
   CHECK(options.integer("split") == 4);
   CHECK(options.integer("max-connection-per-server") == 4);
+  // BitTorrent and ED2K are not part of this build: their options are ignored.
   options.set("bt-require-crypto", "true");
-  CHECK(options.get("bt-encryption") == "required");
+  CHECK(options.own().count("bt-require-crypto") == 0);
+  options.set("listen-port", "6881");
+  CHECK(options.own().count("listen-port") == 0);
+  options.set("ed2k-server", "example.org:4661");
+  CHECK(options.own().count("ed2k-server") == 0);
   options.set("async-dns", "false"); // ignored with a warning
   CHECK(options.own().count("async-dns") == 0);
 }

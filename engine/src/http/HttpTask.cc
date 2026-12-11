@@ -321,6 +321,7 @@ HttpTask::HttpTask(Engine& engine, Gid gid, std::shared_ptr<Options> options,
                    std::vector<std::string> uris)
     : Task(engine, gid, std::move(options)),
       planner_(this->options().integer("min-split-size")),
+      tempDir_(resolveTempFilesDir(this->options())),
       ticker_(engine.io())
 {
   for (auto& uri : uris) {
@@ -330,6 +331,39 @@ HttpTask::HttpTask(Engine& engine, Gid gid, std::shared_ptr<Options> options,
                               .host = parts ? parts->host : "",
                               .signedUntil = until});
   }
+}
+
+bool HttpTask::isStagedPath(const std::string& targetPath) const
+{
+  if (tempDir_.empty() || targetPath.empty()) {
+    return false;
+  }
+  const auto parent = toUtf8(toPath(targetPath).parent_path());
+  return !parent.empty() && !samePath(tempDir_, parent);
+}
+
+std::string HttpTask::stagedPathFor(const std::string& targetPath,
+                                    const std::string& suffix) const
+{
+  std::error_code ec;
+  const auto absParent =
+      toUtf8(fs::absolute(toPath(targetPath), ec).parent_path());
+  uint64_t hash = 14695981039346656037ULL;
+  for (unsigned char c : absParent) {
+    hash ^= c;
+    hash *= 1099511628211ULL;
+  }
+  const auto subdir = fmt::format("{:016x}", hash);
+  const auto filename = toUtf8(toPath(targetPath).filename()) + suffix;
+  return joinPath(joinPath(tempDir_, subdir), filename);
+}
+
+std::string HttpTask::diskPath() const
+{
+  if (owned_ && !published_ && isStagedPath(path_)) {
+    return stagedPathFor(path_, suffix_);
+  }
+  return path_ + suffix_;
 }
 
 HttpTask::~HttpTask()
@@ -459,6 +493,7 @@ void HttpTask::reset()
 void HttpTask::start()
 {
   reset();
+  tempDir_ = resolveTempFilesDir(options());
   phase_ = Phase::Probing;
   // A client that verified the download states its length, like a Metalink:
   // a source that now answers with another body, such as a page instead of
@@ -481,6 +516,7 @@ void HttpTask::start()
       path_ = record->path;
       suffix_ = *suffix;
       owned_ = true;
+      published_ = false;
       etag_ = record->etag;
       lastModified_ = record->lastModified;
       planner_.setLength(record->totalLength);
@@ -1170,7 +1206,12 @@ bool HttpTask::decidePath(Worker& worker)
   auto path = joinPath(options().get("dir"), name);
   const auto suffix = options().get("incomplete-suffix");
   // A leftover unfinished file holds the name like a finished one.
-  const auto leftover = [&suffix](const std::string& candidate) {
+  const auto leftover = [this, &suffix](const std::string& candidate) {
+    if (isStagedPath(candidate)) {
+      return (!suffix.empty() &&
+              fileExists(stagedPathFor(candidate, suffix))) ||
+             fileExists(stagedPathFor(candidate, ""));
+    }
     return !suffix.empty() && fileExists(candidate + suffix);
   };
   const auto taken = [this, &leftover](const std::string& candidate) {
@@ -1185,6 +1226,7 @@ bool HttpTask::decidePath(Worker& worker)
     path_ = record->path;
     suffix_ = storedSuffix(record->path).value_or("");
     owned_ = true;
+    published_ = false;
     const auto same = [](const std::string& stored, const std::string& now) {
       return stored.empty() || now.empty() || stored == now;
     };
@@ -1255,6 +1297,12 @@ bool HttpTask::decidePath(Worker& worker)
   path_ = path;
   suffix_ = suffix;
   owned_ = true;
+  published_ = false;
+  // The unfinished file stays where it started even if --temp-files-dir
+  // changes before the task resumes: the session keeps the task's own value.
+  if (isStagedPath(path_) && !options().hasOwn("temp-files-dir")) {
+    options().set("temp-files-dir", tempDir_);
+  }
   openOutput(true);
   return true;
 }
@@ -1262,6 +1310,18 @@ bool HttpTask::decidePath(Worker& worker)
 std::optional<std::string> HttpTask::storedSuffix(const std::string& path) const
 {
   const auto suffix = options().get("incomplete-suffix");
+  if (isStagedPath(path)) {
+    if (!suffix.empty() && fileExists(stagedPathFor(path, suffix))) {
+      return suffix;
+    }
+    if (fileExists(stagedPathFor(path, ""))) {
+      return std::string();
+    }
+    if (!suffix.empty() && fileExists(path + suffix)) {
+      return suffix;
+    }
+    return std::nullopt;
+  }
   if (!suffix.empty() && fileExists(path + suffix)) {
     return suffix;
   }
@@ -2014,12 +2074,18 @@ void HttpTask::repair(const std::vector<size_t>& bad)
 
 void HttpTask::succeed()
 {
-  if (!suffix_.empty() && !publish()) {
+  if (diskPath() != path_) {
+    publish();
     return;
   }
   if (remoteTime_ > 0 && options().flag("remote-time")) {
     setModificationTime(path_, remoteTime_);
   }
+  finishSuccess();
+}
+
+void HttpTask::finishSuccess()
+{
   phase_ = Phase::Done;
   leaveHost();
   // The engine checkpoints a task once more when it reports completion; the
@@ -2032,6 +2098,7 @@ void HttpTask::succeed()
 
 bool HttpTask::publish()
 {
+  const auto from = diskPath();
   // A file that appeared under the final name meanwhile is not replaced
   // unless overwriting is allowed.
   if (fileExists(path_) && !options().flag("allow-overwrite")) {
@@ -2049,13 +2116,43 @@ bool HttpTask::publish()
     }
     path_ = *numbered;
   }
-  if (const auto error = renameFile(diskPath(), path_)) {
-    abort(ErrorCode::RenameFailed,
-          fmt::format("Cannot rename {} to {}: {}", diskPath(), path_,
-                      error.message()));
-    return false;
-  }
-  suffix_.clear();
+  const auto to = path_;
+  const bool overwrite = options().flag("allow-overwrite");
+  const auto cleanupRoot = isStagedPath(to) ? tempDir_ : std::string();
+  const auto remoteTime = remoteTime_;
+  const bool applyRemoteTime = remoteTime > 0 && options().flag("remote-time");
+  ++pendingWrites_;
+  auto strand = engine().disk().strand();
+  engine().disk().run(
+      strand,
+      [from, to, overwrite, cleanupRoot, remoteTime, applyRemoteTime] {
+        auto error = moveFileAcrossVolumes(from, to, overwrite, cleanupRoot);
+        if (!error && applyRemoteTime) {
+          setModificationTime(to, remoteTime);
+        }
+        return error;
+      },
+      [this, self = shared_from_this(), from](std::error_code error) {
+        --pendingWrites_;
+        if (!error) {
+          published_ = true;
+          suffix_.clear();
+        }
+        if (phase_ != Phase::Finishing) {
+          if (!error) {
+            engine().state().removeTransfer(gid());
+          }
+          quiesce();
+          return;
+        }
+        if (error) {
+          abort(ErrorCode::RenameFailed,
+                fmt::format("Cannot move {} to {}: {}", from, path_,
+                            error.message()));
+          return;
+        }
+        finishSuccess();
+      });
   return true;
 }
 
@@ -2359,6 +2456,7 @@ void HttpTask::loadProgress()
     path_ = record->path;
     suffix_ = *suffix;
     owned_ = true;
+    published_ = false;
     planner_.setLength(record->totalLength);
     planner_.restore(record->completed);
   }
@@ -2383,8 +2481,22 @@ std::optional<TransferRecord> HttpTask::storedRecord()
 // resumes it: adding the same file again continues instead of adopting the
 // file by size, which a multi-connection download has already filled to its
 // end. The record goes with the file.
+//
+// A file staged in --temp-files-dir is the exception: the cache is out of the
+// user's sight, so removing the download frees its partial file, the empty
+// staging directory and the record, unless another task (a retry) now writes
+// the same destination.
 void HttpTask::discardState()
 {
+  if (phase_ != Phase::Done && owned_ && !published_ && !path_.empty() &&
+      isStagedPath(path_)) {
+    if (engine().writing(path_, gid())) {
+      return;
+    }
+    engine().state().removeTransfer(gid());
+    removeFileAndEmptyParents(diskPath(), tempDir_);
+    return;
+  }
   if (phase_ != Phase::Done && !path_.empty() && fileExists(diskPath())) {
     return;
   }
@@ -2406,7 +2518,14 @@ std::optional<Task::Moves> HttpTask::relocation(const std::string& dir) const
 {
   Moves moves;
   if (!path_.empty() && fileExists(diskPath())) {
-    moves.emplace_back(diskPath(), relocatedPath(dir) + suffix_);
+    const auto nextPath = relocatedPath(dir);
+    const auto nextDiskPath =
+        (owned_ && !published_ && isStagedPath(nextPath))
+            ? stagedPathFor(nextPath, suffix_)
+            : nextPath + suffix_;
+    if (!samePath(diskPath(), nextDiskPath)) {
+      moves.emplace_back(diskPath(), nextDiskPath);
+    }
   }
   return moves;
 }

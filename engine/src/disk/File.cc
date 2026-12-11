@@ -2,6 +2,7 @@
 #include "disk/File.h"
 
 #include "base/Path.h"
+#include "options/Options.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -399,26 +400,97 @@ numberedPath(const std::string& path, Numbering numbering,
 }
 
 namespace {
-// rename(), or a copy where rename cannot cross volumes.
-std::error_code moveFile(const fs::path& from, const fs::path& to)
+void cleanupEmptyParents(const fs::path& file, const std::string& cleanupRoot)
+{
+  if (cleanupRoot.empty()) {
+    return;
+  }
+  std::error_code error;
+  const auto top = fs::absolute(toPath(cleanupRoot), error);
+  if (error) {
+    return;
+  }
+  for (auto dir = fs::absolute(file, error).parent_path();
+       !error && dir != top && dir.has_relative_path() &&
+       dir.native().starts_with(top.native()) && fs::is_empty(dir, error) &&
+       !error;
+       dir = dir.parent_path()) {
+    fs::remove(dir, error);
+  }
+}
+
+// rename(), or an atomic copy+rename where rename cannot cross volumes.
+std::error_code moveFile(const fs::path& from, const fs::path& to,
+                         bool overwrite = false)
 {
   std::error_code error;
+  if (fs::equivalent(from, to, error) && !error) {
+    return {};
+  }
+  error.clear();
   fs::create_directories(to.parent_path(), error);
   if (error) {
     return error;
   }
+  if (!overwrite && fs::exists(to, error)) {
+    return std::make_error_code(std::errc::file_exists);
+  }
+  error.clear();
   fs::rename(from, to, error);
   if (error != std::errc::cross_device_link) {
     return error;
   }
   error.clear();
-  fs::copy_file(from, to, fs::copy_options::none, error);
-  if (!error) {
-    fs::remove(from, error);
+  const auto staging =
+      to.parent_path() /
+      (std::string(".") + toUtf8(to.filename()) + ".aria2-moving");
+  fs::remove(staging, error);
+  error.clear();
+  fs::copy_file(from, staging, fs::copy_options::overwrite_existing, error);
+  if (error) {
+    std::error_code ignore;
+    fs::remove(staging, ignore);
+    return error;
   }
+  fs::rename(staging, to, error);
+  if (error) {
+    std::error_code ignore;
+    fs::remove(staging, ignore);
+    return error;
+  }
+  fs::remove(from, error);
   return error;
 }
 } // namespace
+
+std::error_code removeFileAndEmptyParents(const std::string& path,
+                                          const std::string& cleanupRoot)
+{
+  const auto target = toPath(path);
+  std::error_code error;
+  fs::remove(target, error);
+  cleanupEmptyParents(target, cleanupRoot);
+  return error;
+}
+
+std::error_code moveFileAcrossVolumes(const std::string& from,
+                                      const std::string& to, bool overwrite,
+                                      const std::string& cleanupRoot)
+{
+  const auto src = toPath(from);
+  const auto dst = toPath(to);
+  if (const auto error = moveFile(src, dst, overwrite)) {
+    return error;
+  }
+  cleanupEmptyParents(src, cleanupRoot);
+  return {};
+}
+
+std::string resolveTempFilesDir(const Options& options)
+{
+  return options.blank("temp-files-dir") ? std::string()
+                                         : options.get("temp-files-dir");
+}
 
 std::string
 moveFiles(const std::vector<std::pair<std::string, std::string>>& moves,
@@ -438,16 +510,8 @@ moveFiles(const std::vector<std::pair<std::string, std::string>>& moves,
       return fmt::format("Cannot move {} to {}: {}", from, to, error.message());
     }
   }
-  const auto top = fs::absolute(toPath(root));
   for (const auto& [from, to] : moves) {
-    std::error_code error;
-    for (auto dir = fs::absolute(toPath(from)).parent_path();
-         dir != top && dir.has_relative_path() &&
-         dir.native().starts_with(top.native()) && fs::is_empty(dir, error) &&
-         !error;
-         dir = dir.parent_path()) {
-      fs::remove(dir, error);
-    }
+    cleanupEmptyParents(toPath(from), root);
   }
   return {};
 }

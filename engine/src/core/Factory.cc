@@ -6,28 +6,17 @@
 #include "base/Path.h"
 #include "base/Text.h"
 #include "base/Uri.h"
-#include "bt/BtTask.h"
-#include "bt/Metainfo.h"
 #include "core/Engine.h"
 #include "disk/File.h"
-#include "ed2k/Ed2kTask.h"
-#include "ed2k/Link.h"
-#include "ed2k/Packet.h"
 #include "http/HttpTask.h"
 #include "http/Metalink.h"
 #include "media/MediaTask.h"
 #include "state/StateStore.h"
 
-#include <libtorrent/hasher.hpp>
-#include <libtorrent/read_resume_data.hpp>
-#include <libtorrent/torrent_info.hpp>
-
 #include <algorithm>
 #include <optional>
 
 namespace aria2 {
-
-namespace lt = libtorrent;
 
 std::shared_ptr<Options> taskOptions(Engine& engine, const OptionPairs& pairs)
 {
@@ -69,136 +58,32 @@ bool isHttp(const std::string& scheme)
   return scheme == "http" || scheme == "https" || scheme == "sftp";
 }
 
-std::string torrentDirectory(Engine& engine)
+// "1-5,8" as 1-based file indexes. Error(Option) for malformed text or
+// indexes outside 1..fileCount.
+std::vector<int> parseSelection(std::string_view value, int fileCount)
 {
-  return engine.state().directory("bittorrent/torrents");
-}
-
-// Metainfo is kept under its SHA-1 so the session can name it.
-std::string storeTorrent(Engine& engine, std::string_view data)
-{
-  const auto hash =
-      lt::hasher(data.data(), static_cast<int>(data.size())).final();
-  const auto path =
-      joinPath(torrentDirectory(engine),
-               text::toHex(std::string_view(hash.data(),
-                                            static_cast<size_t>(hash.size()))) +
-                   ".torrent");
-  if (!fileExists(path) && !writeFileAtomically(path, data)) {
-    fail(ErrorCode::FileCreate, "Cannot store torrent data in {}", path);
-  }
-  return path;
-}
-
-std::optional<lt::add_torrent_params> readResume(const std::string& path,
-                                                 const lt::info_hash_t& hashes)
-{
-  const auto data = readFile(path);
-  if (!data) {
-    return std::nullopt;
-  }
-  lt::error_code error;
-  auto resumed = lt::read_resume_data(
-      {data->data(), static_cast<std::ptrdiff_t>(data->size())}, error);
-  if (error || resumed.info_hashes != hashes) {
-    log::warn("Ignoring resume data {}: {}", path,
-              error ? error.message() : std::string("info hash mismatch"));
-    return std::nullopt;
-  }
-  return resumed;
-}
-
-// Progress, file priorities and metadata saved when the task last stopped.
-// Earlier releases named the file after the info hash; such a file is used
-// only for the task restored into the same directory.
-void overlayResume(Engine& engine, Gid gid, const Options& options,
-                   lt::add_torrent_params& params)
-{
-  const auto directory = torrentDirectory(engine);
-  auto resumed = readResume(joinPath(directory, gidText(gid) + ".fastresume"),
-                            params.info_hashes);
-  if (!resumed) {
-    resumed = readResume(
-        joinPath(directory, bt::hashText(params.info_hashes) + ".fastresume"),
-        params.info_hashes);
-    std::error_code error;
-    if (resumed && !fs::equivalent(toPath(resumed->save_path),
-                                   toPath(options.get("dir")), error)) {
-      resumed.reset();
+  std::vector<int> result;
+  for (const auto& part : text::split(value, ',')) {
+    const auto item = text::trim(part);
+    if (item.empty()) {
+      continue;
+    }
+    const auto dash = item.find('-');
+    const auto first = text::toInt(item.substr(0, dash));
+    const auto last = dash == std::string_view::npos
+                          ? first
+                          : text::toInt(item.substr(dash + 1));
+    if (!first || !last || *first < 1 || *last < *first || *last > fileCount) {
+      fail(ErrorCode::Option, "Invalid select-file entry {} for {} file(s)",
+           item, fileCount);
+    }
+    for (auto index = *first; index <= *last; ++index) {
+      result.push_back(static_cast<int>(index));
     }
   }
-  if (!resumed) {
-    return;
-  }
-  if (params.ti) {
-    resumed->ti = params.ti;
-  }
-  for (auto& seed : params.url_seeds) {
-    if (std::find(resumed->url_seeds.begin(), resumed->url_seeds.end(), seed) ==
-        resumed->url_seeds.end()) {
-      resumed->url_seeds.push_back(std::move(seed));
-    }
-  }
-  params = std::move(*resumed);
-}
-
-void rejectDuplicate(Engine& engine, const lt::add_torrent_params& params)
-{
-  const auto hash = bt::hashText(params.info_hashes);
-  const auto clash = [&hash](const std::shared_ptr<Task>& task) {
-    const auto* other = dynamic_cast<const bt::BtTask*>(task.get());
-    return other && other->infoHash() == hash;
-  };
-  const auto active = engine.active();
-  if (std::any_of(active.begin(), active.end(), clash) ||
-      std::any_of(engine.waiting().begin(), engine.waiting().end(), clash)) {
-    fail(ErrorCode::DuplicateInfoHash,
-         "Info hash {} is already being downloaded", hash);
-  }
-}
-
-std::shared_ptr<Task> torrentTask(Engine& engine, lt::add_torrent_params params,
-                                  std::string torrentPath,
-                                  std::shared_ptr<Options> options)
-{
-  rejectDuplicate(engine, params);
-  const bool restored = !options->blank("gid");
-  const auto gid = assignGid(engine, *options);
-  if (restored) {
-    overlayResume(engine, gid, *options, params);
-  }
-  return std::make_shared<bt::BtTask>(engine, gid, std::move(options),
-                                      std::move(params),
-                                      std::move(torrentPath));
-}
-
-std::shared_ptr<Task> ed2kTask(Engine& engine, const std::string& uri,
-                               std::shared_ptr<Options> options)
-{
-  ed2k::Link link;
-  try {
-    link = ed2k::parseLink(uri);
-  }
-  catch (const ed2k::ProtocolError& error) {
-    fail(ErrorCode::Option, "Invalid ED2K link: {}", error.what());
-  }
-  if (link.type != ed2k::LinkType::FILE) {
-    fail(ErrorCode::Option, "Only ED2K file links can be downloaded");
-  }
-  const auto clash = [&link](const std::shared_ptr<Task>& task) {
-    const auto* other = dynamic_cast<const ed2k::Ed2kTask*>(task.get());
-    return other && other->hash() == link.hash;
-  };
-  const auto active = engine.active();
-  if (std::any_of(active.begin(), active.end(), clash) ||
-      std::any_of(engine.waiting().begin(), engine.waiting().end(), clash)) {
-    fail(ErrorCode::DuplicateDownload,
-         "The ED2K file {} is already being downloaded",
-         text::toHex(link.hash));
-  }
-  const auto gid = assignGid(engine, *options);
-  return std::make_shared<ed2k::Ed2kTask>(engine, gid, std::move(options),
-                                          std::move(link));
+  std::sort(result.begin(), result.end());
+  result.erase(std::unique(result.begin(), result.end()), result.end());
+  return result;
 }
 
 std::vector<std::shared_ptr<Task>>
@@ -208,9 +93,6 @@ localFileTasks(Engine& engine, const std::string& path,
   const auto content = readFile(path);
   if (!content) {
     fail(ErrorCode::FileOpen, "Cannot read {}", path);
-  }
-  if (bt::looksLikeTorrent(*content)) {
-    return {createTorrentTask(engine, *content, {}, std::move(options))};
   }
   return createMetalinkTasks(engine, *content, std::move(options));
 }
@@ -233,15 +115,8 @@ std::vector<std::shared_ptr<Task>> createTasks(Engine& engine,
       }
       uri = std::move(*carried);
     }
-    if (ed2k::isLink(uri)) {
-      return {ed2kTask(engine, uri, std::move(options))};
-    }
-    if (bt::isMagnet(uri)) {
-      auto params = bt::parseMagnet(uri);
-      return {torrentTask(engine, std::move(params), {}, std::move(options))};
-    }
-    // Local .torrent and .metalink files, as sessions also name them. A
-    // Windows path would otherwise parse as a URL with a drive-letter scheme.
+    // Local .metalink files, as sessions also name them. A Windows path would
+    // otherwise parse as a URL with a drive-letter scheme.
     if (fileExists(uri)) {
       return localFileTasks(engine, uri, std::move(options));
     }
@@ -269,19 +144,6 @@ std::vector<std::shared_ptr<Task>> createTasks(Engine& engine,
                                            std::move(mirrors))};
 }
 
-std::shared_ptr<Task> createTorrentTask(Engine& engine, std::string torrent,
-                                        std::vector<std::string> webSeeds,
-                                        std::shared_ptr<Options> options)
-{
-  auto params = bt::parseTorrent(torrent);
-  for (auto& seed : webSeeds) {
-    params.url_seeds.push_back(std::move(seed));
-  }
-  auto path = storeTorrent(engine, torrent);
-  return torrentTask(engine, std::move(params), std::move(path),
-                     std::move(options));
-}
-
 void installFollower(Engine& engine)
 {
   engine.setFollower([&engine](Task& finished) {
@@ -290,14 +152,9 @@ void installFollower(Engine& engine)
       return;
     }
     const auto& path = download->path();
-    const bool torrent =
-        text::iequals(toPath(path).extension().string(), ".torrent") ||
-        text::istartsWith(download->contentType(), "application/x-bittorrent");
-    const bool metalink =
-        !torrent && http::isMetalink(path, download->contentType());
-    const auto mode =
-        finished.options().get(torrent ? "follow-torrent" : "follow-metalink");
-    if ((!torrent && !metalink) || mode == "false") {
+    const bool metalink = http::isMetalink(path, download->contentType());
+    const auto mode = finished.options().get("follow-metalink");
+    if (!metalink || mode == "false") {
       return;
     }
     try {
@@ -312,10 +169,7 @@ void installFollower(Engine& engine)
           options->set(name, value);
         }
       }
-      auto tasks =
-          torrent ? std::vector{createTorrentTask(engine, *content, {},
-                                                  std::move(options))}
-                  : createMetalinkTasks(engine, *content, std::move(options));
+      auto tasks = createMetalinkTasks(engine, *content, std::move(options));
       for (const auto& task : tasks) {
         task->following = finished.gid();
         finished.followedBy.push_back(task->gid());
@@ -342,7 +196,7 @@ createMetalinkTasks(Engine& engine, const std::string& metalink,
   const auto files = http::parseMetalink(metalink);
   std::vector<int> selection;
   if (!options->blank("select-file")) {
-    selection = bt::parseSelection(options->get("select-file"),
+    selection = parseSelection(options->get("select-file"),
                                    static_cast<int>(files.size()));
   }
   std::vector<std::shared_ptr<Task>> tasks;

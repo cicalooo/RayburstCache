@@ -4,10 +4,8 @@
 #include "base/Log.h"
 #include "base/Path.h"
 #include "base/Process.h"
-#include "bt/Session.h"
 #include "disk/DiskPool.h"
 #include "disk/File.h"
-#include "ed2k/Network.h"
 #include "http/Client.h"
 #include "state/Session.h"
 #include "state/StateStore.h"
@@ -34,8 +32,6 @@ std::string_view eventMethod(Event event)
     return "aria2.onDownloadComplete";
   case Event::Error:
     return "aria2.onDownloadError";
-  case Event::BtComplete:
-    return "aria2.onBtDownloadComplete";
   }
   return {};
 }
@@ -95,12 +91,6 @@ void Engine::globalOptionsChanged(const std::vector<std::string>& names)
   }
   if (http_) {
     http_->optionsChanged();
-  }
-  if (bt_) {
-    bt_->optionsChanged(names);
-  }
-  if (ed2k_) {
-    ed2k_->globalOptionsChanged();
   }
 }
 
@@ -666,14 +656,6 @@ void Engine::finishShutdown()
   }
   finished_ = true;
   saveSession();
-  if (bt_) {
-    bt_->close();
-  }
-  // The ED2K network removes its port mappings before the loop stops.
-  if (ed2k_) {
-    ed2k_->close([this] { stopLoop(); });
-    return;
-  }
   stopLoop();
 }
 
@@ -731,22 +713,6 @@ http::Client& Engine::http()
     http_ = std::make_unique<http::Client>(*this);
   }
   return *http_;
-}
-
-bt::Session& Engine::bt()
-{
-  if (!bt_) {
-    bt_ = std::make_unique<bt::Session>(*this);
-  }
-  return *bt_;
-}
-
-ed2k::Network& Engine::ed2k()
-{
-  if (!ed2k_) {
-    ed2k_ = std::make_unique<ed2k::Network>(*this);
-  }
-  return *ed2k_;
 }
 
 } // namespace aria2

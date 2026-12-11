@@ -14,8 +14,7 @@ std::string engineVersion() { return ARIA2_VERSION; }
 
 std::vector<const char*> enabledFeatures()
 {
-  return {"BitTorrent", "ED2K", "GZip", "HTTPS", "HLS/DASH", "Message Digest",
-          "Metalink", "SFTP"};
+  return {"GZip", "HTTPS", "HLS/DASH", "Message Digest", "Metalink", "SFTP"};
 }
 
 std::string versionText()

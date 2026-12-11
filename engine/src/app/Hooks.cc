@@ -24,9 +24,6 @@ void installHooks(Engine& engine)
     case Event::Error:
       option = "on-download-error";
       break;
-    case Event::BtComplete:
-      option = "on-bt-download-complete";
-      break;
     case Event::Stop:
       break;
     }

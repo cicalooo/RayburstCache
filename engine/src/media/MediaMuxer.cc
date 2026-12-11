@@ -17,6 +17,7 @@ extern "C" {
 #include <system_error>
 #include <utility>
 #include <vector>
+#include "disk/File.h"
 #include "media/MediaFiles.h"
 #include "media/MediaTransport.h"
 #include "media/MuxInput.h"
@@ -93,7 +94,8 @@ Muxer::stage(const std::vector<Segment>& segments, const std::string& output,
       presentationStart = std::min(presentationStart, segment.start);
   }
   const auto temporary =
-      output + "." + utf8(nativePath(directory).filename()) + ".media-partial";
+      utf8(nativePath(directory) /
+           (utf8(nativePath(directory).filename()) + ".media-partial"));
   struct Cleanup {
     std::string path;
     bool committed = false;
@@ -213,23 +215,9 @@ Muxer::stage(const std::vector<Segment>& segments, const std::string& output,
 void Muxer::publish(const std::string& staging, const std::string& output,
                     bool overwrite)
 {
-  const auto source = nativePath(staging);
-  const auto destination = nativePath(output);
-#ifdef _WIN32
-  if (!MoveFileExW(source.c_str(), destination.c_str(),
-                   overwrite
-                       ? MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH
-                       : MOVEFILE_WRITE_THROUGH))
-    throw std::system_error(GetLastError(), std::system_category(),
-                            "Cannot publish media output");
-#else
-  if (overwrite)
-    std::filesystem::rename(source, destination);
-  else {
-    std::filesystem::create_hard_link(source, destination);
-    std::filesystem::remove(source);
+  if (const auto error = moveFileAcrossVolumes(staging, output, overwrite)) {
+    throw std::system_error(error, "Cannot publish media output");
   }
-#endif
 }
 
 } // namespace aria2::media

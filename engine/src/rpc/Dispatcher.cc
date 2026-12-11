@@ -99,8 +99,8 @@ std::vector<std::string> Dispatcher::methods() const
 std::vector<std::string> Dispatcher::notifications()
 {
   return {"aria2.onDownloadStart", "aria2.onDownloadPause",
-          "aria2.onDownloadStop",  "aria2.onDownloadComplete",
-          "aria2.onDownloadError", "aria2.onBtDownloadComplete"};
+          "aria2.onDownloadStop", "aria2.onDownloadComplete",
+          "aria2.onDownloadError"};
 }
 
 void Dispatcher::authorize(const std::string& name, json::array& params) const

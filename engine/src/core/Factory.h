@@ -19,19 +19,16 @@ using OptionPairs = std::vector<std::pair<std::string, std::string>>;
 // options that cannot be set per task are ignored, as aria2 does.
 std::shared_ptr<Options> taskOptions(Engine& engine, const OptionPairs& pairs);
 
-// URIs of one resource (mirrors), a magnet link, an ED2K link, a local
-// .torrent or .metalink path, or an HLS/DASH manifest.
+// URIs of one resource (HTTP(S), FTP or SFTP mirrors), a local .metalink path,
+// or an HLS/DASH manifest. Thunder links are unwrapped to the URI they carry.
 std::vector<std::shared_ptr<Task>> createTasks(Engine& engine,
                                                std::vector<std::string> uris,
                                                std::shared_ptr<Options> options);
-std::shared_ptr<Task> createTorrentTask(Engine& engine, std::string torrent,
-                                        std::vector<std::string> webSeeds,
-                                        std::shared_ptr<Options> options);
 std::vector<std::shared_ptr<Task>>
 createMetalinkTasks(Engine& engine, const std::string& metalink,
                     std::shared_ptr<Options> options);
 
-// Starts downloaded .torrent files as tasks according to follow-torrent.
+// Starts downloaded .metalink files as tasks according to follow-metalink.
 void installFollower(Engine& engine);
 
 } // namespace aria2

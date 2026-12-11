@@ -22,14 +22,8 @@ class StateStore;
 namespace http {
 class Client;
 }
-namespace bt {
-class Session;
-}
-namespace ed2k {
-class Network;
-}
 
-enum class Event { Start, Pause, Stop, Complete, Error, BtComplete };
+enum class Event { Start, Pause, Stop, Complete, Error };
 std::string_view eventMethod(Event event); // "aria2.onDownloadStart", ...
 
 struct GlobalStat {
@@ -107,7 +101,7 @@ public:
 
   // Writes the session file now (also done periodically and on exit).
   bool saveSession();
-  // Tasks created after a download completes, such as a fetched .torrent.
+  // Tasks created after a download completes, such as a fetched .metalink.
   using Follower = std::function<void(Task& finished)>;
   void setFollower(Follower follower) { follower_ = std::move(follower); }
   // Runs once before the loop stops and calls `stop` when it may: the RPC
@@ -118,10 +112,6 @@ public:
   DiskPool& disk();
   StateStore& state();
   http::Client& http();
-  bt::Session& bt();
-  ed2k::Network& ed2k();
-  bool btStarted() const { return static_cast<bool>(bt_); }
-  bool ed2kStarted() const { return static_cast<bool>(ed2k_); }
 
   // Called by Task.
   void taskCompleted(Task& task);
@@ -172,8 +162,6 @@ private:
   std::unique_ptr<DiskPool> disk_;
   std::unique_ptr<StateStore> state_;
   std::unique_ptr<http::Client> http_;
-  std::unique_ptr<bt::Session> bt_;
-  std::unique_ptr<ed2k::Network> ed2k_;
 };
 
 } // namespace aria2

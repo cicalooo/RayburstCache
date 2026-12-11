@@ -141,15 +141,6 @@ void addInput(Engine& engine, const CommandLine& line)
       }
     }
   }
-  if (!global.blank("torrent-file")) {
-    const auto torrent = readFile(global.get("torrent-file"));
-    if (!torrent) {
-      fail(ErrorCode::FileOpen, "Cannot read {}", global.get("torrent-file"));
-    }
-    engine.add(createTorrentTask(engine, *torrent, line.uris,
-                                 taskOptions(engine, {})));
-    return;
-  }
   if (!global.blank("metalink-file")) {
     const auto metalink = readFile(global.get("metalink-file"));
     if (!metalink) {
@@ -177,15 +168,13 @@ void addInput(Engine& engine, const CommandLine& line)
   }
 }
 
-// --show-files: list the .torrent and Metalink documents given by -T, -M or
-// as local paths among the URIs, then exit without downloading.
+// --show-files: list the Metalink documents given by -M or as local paths
+// among the URIs, then exit without downloading.
 int showFiles(const Options& global, const CommandLine& line)
 {
   std::vector<std::string> paths;
-  for (const auto* name : {"torrent-file", "metalink-file"}) {
-    if (!global.blank(name)) {
-      paths.push_back(global.get(name));
-    }
+  if (!global.blank("metalink-file")) {
+    paths.push_back(global.get("metalink-file"));
   }
   for (const auto& uri : line.uris) {
     if (fileExists(uri)) {
@@ -193,7 +182,7 @@ int showFiles(const Options& global, const CommandLine& line)
     }
   }
   if (paths.empty()) {
-    fail(ErrorCode::Option, "--show-files needs a .torrent or Metalink file");
+    fail(ErrorCode::Option, "--show-files needs a Metalink file");
   }
   int status = 0;
   for (const auto& path : paths) {
@@ -235,7 +224,7 @@ int run(const std::vector<std::string>& args)
   }
   configureLog(*global);
   const bool rpc = global->flag("enable-rpc");
-  if (line.uris.empty() && global->blank("input-file") && global->blank("torrent-file") &&
+  if (line.uris.empty() && global->blank("input-file") &&
       global->blank("metalink-file") && !rpc) {
     std::fputs(helpText("#basic").c_str(), stdout);
     return 1;

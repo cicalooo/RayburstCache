@@ -17,8 +17,6 @@ class EngineProcess:
         run: RunDirectory,
         name: str,
         engine: Path | None = None,
-        listen_port: int | None = None,
-        ed2k_port: int | None = None,
     ):
         self.run = run
         self.name = name
@@ -27,9 +25,6 @@ class EngineProcess:
         if not self.engine.is_file():
             raise FileNotFoundError(f"Engine binary does not exist: {self.engine}")
         self.rpc_port = free_port()
-        self.listen_port = listen_port or free_port()
-        self.ed2k_port = ed2k_port or free_port()
-        self.ed2k_udp_port = free_port()
         self.secret = secrets.token_hex(16)
         self.root = run.state / name
         self.download_dir = run.downloads / name
@@ -53,14 +48,6 @@ class EngineProcess:
             f"--rpc-secret={self.secret}",
             f"--state-dir={self.root}",
             f"--dir={self.download_dir}",
-            f"--listen-port={self.listen_port}",
-            f"--ed2k-listen-port={self.ed2k_port}",
-            f"--ed2k-udp-listen-port={self.ed2k_udp_port}",
-            "--bt-port-mapping=false",
-            "--ed2k-port-mapping=false",
-            "--enable-dht=false",
-            "--bt-enable-lpd=false",
-            "--enable-peer-exchange=false",
             "--file-allocation=none",
             "--summary-interval=0",
             "--show-console-readout=false",

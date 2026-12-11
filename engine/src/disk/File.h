@@ -61,7 +61,16 @@ private:
 };
 
 std::error_code removeFile(const std::string& path);
+std::error_code removeFileAndEmptyParents(const std::string& path,
+                                          const std::string& cleanupRoot);
 std::error_code renameFile(const std::string& from, const std::string& to);
+std::error_code moveFileAcrossVolumes(const std::string& from,
+                                      const std::string& to,
+                                      bool overwrite = false,
+                                      const std::string& cleanupRoot = {});
+// --temp-files-dir of these options, or empty when downloads are written in
+// place. A task pins the directory it stages in among its own options.
+std::string resolveTempFilesDir(const class Options& options);
 bool fileExists(const std::string& path);
 // How auto-file-renaming numbers a name: aria2's "name.1.ext", or the
 // "name (1).ext" of browsers and file managers.

@@ -351,52 +351,6 @@ ExternalProject_Add_Step(curl_project verify-trust-policy
   DEPENDEES configure
   DEPENDERS build)
 
-# Linux file names are bytes, written as UTF-8 by every current system. Left to
-# the locale, libtorrent writes each character the C locale of a container or
-# service cannot encode as '.' (aria2-next#72). Targets.cmake defines the same
-# for the engine, whose libtorrent headers inline the conversion then.
-set(ARIA2_LIBTORRENT_CMAKE_ARGS)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  list(APPEND ARIA2_LIBTORRENT_CMAKE_ARGS
-    "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS} -DTORRENT_NATIVE_UTF8=1")
-endif()
-
-ExternalProject_Add(libtorrent_project
-  DEPENDS openssl_project
-  SOURCE_DIR "${ARIA2_VENDOR_ROOT}/libtorrent"
-  BINARY_DIR "${CMAKE_BINARY_DIR}/vendor/libtorrent"
-  CMAKE_ARGS
-    ${ARIA2_EXTERNAL_CMAKE_ARGS}
-    ${ARIA2_LIBTORRENT_CMAKE_ARGS}
-    # Header-only Asio types change layout with the C++ standard, and the
-    # linker keeps one copy of each inline function for the whole binary, so
-    # libtorrent must be compiled as the same standard as the engine.
-    -DCMAKE_CXX_STANDARD=20
-    -DCMAKE_CXX_STANDARD_REQUIRED=ON
-    -DBUILD_SHARED_LIBS=OFF
-    -DBoost_INCLUDE_DIR=${ARIA2_VENDOR_ROOT}/boost
-    -DBoost_NO_BOOST_CMAKE=ON
-    -DOPENSSL_ROOT_DIR=${ARIA2_DEPENDENCY_PREFIX}
-    -DOPENSSL_USE_STATIC_LIBS=ON
-    -DOPENSSL_INCLUDE_DIR=${ARIA2_DEPENDENCY_PREFIX}/include
-    -DOPENSSL_CRYPTO_LIBRARY=${ARIA2_DEPENDENCY_PREFIX}/lib/libcrypto.a
-    -DOPENSSL_SSL_LIBRARY=${ARIA2_DEPENDENCY_PREFIX}/lib/libssl.a
-    -Dbuild_tests=OFF
-    -Dbuild_examples=OFF
-    -Dbuild_tools=OFF
-    -Dpython-bindings=OFF
-    -Ddeprecated-functions=OFF
-    -Dextensions=ON
-    -Dmutable-torrents=ON
-    -Dstreaming=ON
-    -Di2p=OFF
-    -Dwebtorrent=OFF
-    -Dlogging=ON
-    -Dencryption=ON
-    -Ddht=ON
-  UPDATE_COMMAND ""
-  TEST_COMMAND "")
-
 include(${CMAKE_CURRENT_LIST_DIR}/Media.cmake)
 
 set(ARIA2_INNER_CMAKE_ARGS
@@ -432,8 +386,7 @@ set(ARIA2_PROJECT_DEPENDENCIES
   nghttp2_project
   curl_project
   ffmpeg_project
-  gpac_project
-  libtorrent_project)
+  gpac_project)
 
 add_custom_target(aria2_dependencies DEPENDS ${ARIA2_PROJECT_DEPENDENCIES})
 

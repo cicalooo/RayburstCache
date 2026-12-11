@@ -72,7 +72,8 @@ void Store::discard(const std::string& directory, const std::string& gid)
     Store store(directory, gid);
     if (auto publication = store.publication()) {
       // Only a task-owned staging file is disposable, never its output.
-      const auto expected = publication->output + "." + gid + ".media-partial";
+      const auto expected =
+          utf8(root / "tasks" / gid / (gid + ".media-partial"));
       if (publication->staging == expected)
         std::filesystem::remove(nativePath(expected));
     }

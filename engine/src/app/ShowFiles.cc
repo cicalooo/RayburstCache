@@ -4,14 +4,10 @@
 #include "base/Error.h"
 #include "base/Path.h"
 #include "base/Text.h"
-#include "bt/Metainfo.h"
 #include "http/Metalink.h"
 
-#include <libtorrent/torrent_info.hpp>
-#include <spdlog/fmt/chrono.h>
 #include <spdlog/fmt/fmt.h>
 
-#include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -57,46 +53,6 @@ void appendTable(std::string& out, const std::vector<Entry>& entries)
   }
 }
 
-std::string torrentListing(std::string_view content)
-{
-  const auto params = bt::parseTorrent(content);
-  const auto& info = *params.ti;
-  const auto& layout = info.layout();
-  std::string out = "*** BitTorrent File Information ***\n";
-  if (!params.comment.empty()) {
-    out += fmt::format("Comment: {}\n", params.comment);
-  }
-  if (params.creation_date > 0) {
-    out += fmt::format(
-        "Creation Date: {:%Y-%m-%d %H:%M:%S} UTC\n",
-        std::chrono::sys_seconds(std::chrono::seconds(params.creation_date)));
-  }
-  out += fmt::format("Mode: {}\n", layout.num_files() > 1 ? "multi" : "single");
-  if (!params.trackers.empty()) {
-    out += "Announce:\n";
-    for (const auto& tracker : params.trackers) {
-      out += fmt::format(" {}\n", tracker);
-    }
-  }
-  out += fmt::format("Info Hash: {}\n", bt::hashText(params.info_hashes));
-  out +=
-      fmt::format("Piece Length: {}\n", text::formatSize(info.piece_length()));
-  out += fmt::format("The Number of Pieces: {}\n", info.num_pieces());
-  out += fmt::format("Total Length: {}\n", sizeText(info.total_size()));
-  out += fmt::format("Name: {}\n", info.name());
-  out += fmt::format("Magnet URI: {}\n", bt::magnetLink(params));
-  std::vector<Entry> entries;
-  for (const auto index : layout.file_range()) {
-    // Pad files keep piece alignment; they are not part of the content.
-    if (!layout.pad_file_at(index)) {
-      entries.push_back(
-          {toUtf8(toPath(layout.file_path(index))), layout.file_size(index)});
-    }
-  }
-  appendTable(out, entries);
-  return out;
-}
-
 std::string metalinkListing(std::string_view content)
 {
   std::vector<Entry> entries;
@@ -113,14 +69,11 @@ std::string metalinkListing(std::string_view content)
 std::string showFiles(std::string_view name, std::string_view content)
 {
   auto out = fmt::format(">>> Printing the contents of file '{}'...\n", name);
-  if (bt::looksLikeTorrent(content)) {
-    return out + torrentListing(content);
-  }
   if (http::isMetalink(name, {}) ||
       content.find("<metalink") != std::string_view::npos) {
     return out + metalinkListing(content);
   }
-  fail(ErrorCode::Option, "{} is neither a .torrent nor a Metalink file", name);
+  fail(ErrorCode::Option, "{} is not a Metalink file", name);
 }
 
 } // namespace aria2

@@ -19,6 +19,7 @@ constexpr std::array catalog{
   OptionSpec{"dir", 'd', Path, ".", TG, "basic", "Directory to store downloaded files."},
   OptionSpec{"out", 'o', Path, "", Task, "basic", "File name of the downloaded file, relative to --dir."},
   OptionSpec{"input-file", 'i', Path, "", 0, "basic", "Read URIs and per-task options from FILE ('-' for stdin)."},
+  OptionSpec{"force-sequential", 'Z', Flag, "false", 0, "basic", "Start one task per command-line URI instead of treating them as mirrors."},
   OptionSpec{"max-concurrent-downloads", 'j', Integer, "5", Global, "basic", "Maximum number of parallel downloads.", 1, 1000},
   OptionSpec{"continue", 'c', Flag, "false", TG, "basic", "Continue a partially downloaded file: one this engine left unfinished from its record, any other from its size. Without it, a file this engine left unfinished is still continued when the server shows it unchanged (same length, ranges, and a strong ETag or Last-Modified)."},
   OptionSpec{"check-integrity", 'V', Flag, "false", TG, "basic", "Verify existing data with piece hashes or --checksum."},
@@ -28,7 +29,7 @@ constexpr std::array catalog{
   OptionSpec{"conf-path", 0, Path, "", 0, "basic", "Configuration file (default: $XDG_CONFIG_HOME/aria2/aria2.conf)."},
   OptionSpec{"no-conf", 0, Flag, "false", 0, "basic", "Do not load a configuration file."},
   OptionSpec{"version", 'v', Flag, "false", 0, "basic", "Print the version and exit."},
-  OptionSpec{"help", 'h', Text, "#basic", 0, "basic", "Print help for a tag (#basic, #http, #bittorrent, #ed2k, #media, #rpc, #advanced, #all) or a keyword."},
+  OptionSpec{"help", 'h', Text, "#basic", 0, "basic", "Print help for a tag (#basic, #http, #file, #metalink, #media, #rpc, #advanced, #all) or a keyword."},
 
   // HTTP, HTTPS and SFTP
   OptionSpec{"split", 's', Integer, "16", TG, "http", "Connections used for one download.", 1, 256},
@@ -83,6 +84,7 @@ constexpr std::array catalog{
   OptionSpec{"dry-run", 0, Flag, "false", TG, "http", "Check availability without downloading."},
 
   // Output files
+  OptionSpec{"temp-files-dir", 0, Path, "", TG, "file", "Temporary directory for incomplete downloads before moving to --dir."},
   OptionSpec{"allow-overwrite", 0, Flag, "false", TG, "file", "Restart from scratch when the output file exists."},
   OptionSpec{"auto-file-renaming", 0, Flag, "true", TG, "file", "Use a numbered name when the output file exists."},
   OptionSpec{"incomplete-suffix", 0, Text, "", TG, "file", "Suffix of unfinished HTTP, FTP and SFTP files, removed when they complete (for example .part)."},
@@ -91,64 +93,12 @@ constexpr std::array catalog{
   OptionSpec{"remove-control-file", 0, Flag, "false", TG, "file", "Ignore stored progress and start over."},
   OptionSpec{"force-save", 0, Flag, "false", TLG, "file", "Save the task in the session even when it is finished."},
   OptionSpec{"save-not-found", 0, Flag, "true", TLG, "file", "Save tasks that failed with 404 in the session."},
-  OptionSpec{"index-out", 'O', List, "", Task, "file", "INDEX=PATH output path for a torrent file; repeatable."},
-
-  // BitTorrent
-  OptionSpec{"torrent-file", 'T', Path, "", 0, "bittorrent", "Torrent file to download."},
-  OptionSpec{"follow-torrent", 0, Choice, "true", TG, "bittorrent", "Start downloaded .torrent files as tasks (mem: without saving them).", 0, 0, "true|mem|false"},
-  OptionSpec{"select-file", 0, Text, "", Task | Live, "bittorrent", "Indexes of files to download, e.g. 1-5,8."},
-  OptionSpec{"show-files", 'S', Flag, "false", 0, "bittorrent", "Print the files of a torrent or metalink and exit."},
-  OptionSpec{"pause-metadata", 0, Flag, "false", TG, "bittorrent", "Pause magnet tasks after metadata until files are selected."},
-  OptionSpec{"listen-port", 0, Integer, "6881", Global, "bittorrent", "Port for TCP and uTP peers.", 1, 65535},
-  OptionSpec{"enable-dht", 0, Flag, "true", TG, "bittorrent", "Use the DHT."},
-  OptionSpec{"enable-peer-exchange", 0, Flag, "true", TG, "bittorrent", "Use peer exchange."},
-  OptionSpec{"bt-enable-lpd", 0, Flag, "true", TG, "bittorrent", "Use local peer discovery."},
-  OptionSpec{"bt-port-mapping", 0, Flag, "true", Global, "bittorrent", "Map listening ports with UPnP and NAT-PMP."},
-  OptionSpec{"bt-encryption", 0, Choice, "preferred", TG, "bittorrent", "Peer encryption policy.", 0, 0, "preferred|required|disabled"},
-  OptionSpec{"bt-transport", 0, Choice, "both", TG, "bittorrent", "Peer transports.", 0, 0, "tcp|utp|both"},
-  OptionSpec{"bt-tracker", 0, Text, "", TG, "bittorrent", "Additional comma-separated tracker URIs."},
-  OptionSpec{"bt-exclude-tracker", 0, Text, "", TG, "bittorrent", "Comma-separated tracker URIs to remove, or *."},
-  OptionSpec{"bt-max-peers", 0, Integer, "100", TLG, "bittorrent", "Peer connections per torrent (0: unlimited).", 0, 65535},
-  OptionSpec{"bt-max-connections", 0, Integer, "500", Global, "bittorrent", "Peer connections in total.", 2, 65535},
-  OptionSpec{"bt-max-uploads", 0, Integer, "20", Global, "bittorrent", "Upload slots in total.", 1, 65535},
-  OptionSpec{"bt-max-uploads-per-torrent", 0, Integer, "4", TLG, "bittorrent", "Upload slots per torrent.", 1, 65535},
-  OptionSpec{"max-upload-limit", 'u', Size, "0", TLG, "bittorrent", "Upload speed limit per task in bytes/s (0: unlimited).", 0},
-  OptionSpec{"max-overall-upload-limit", 0, Size, "0", Global, "bittorrent", "Total upload speed limit in bytes/s (0: unlimited).", 0},
-  OptionSpec{"seed-ratio", 0, Number, "1.0", TLG, "bittorrent", "Stop seeding at this share ratio (0: no ratio limit)."},
-  OptionSpec{"seed-time", 0, Number, "", TLG, "bittorrent", "Stop seeding after this many minutes."},
-  OptionSpec{"bt-seed-unverified", 0, Flag, "false", TG, "bittorrent", "Seed existing files without hash checking."},
-  OptionSpec{"bt-super-seeding", 0, Flag, "false", TLG, "bittorrent", "Use super seeding."},
-  OptionSpec{"bt-first-last-piece-first", 0, Flag, "false", TLG, "bittorrent", "Download the first and last piece of each file first."},
-  OptionSpec{"bt-file-priority", 0, Text, "", Task | Live, "bittorrent", "INDEX=off|normal|high|top,... file priorities."},
-  OptionSpec{"force-sequential", 'Z', Flag, "false", TLG, "bittorrent", "Command line: one task per URI. BitTorrent: download pieces in order."},
-  OptionSpec{"hash-check-only", 0, Flag, "false", TG, "bittorrent", "Check data and stop."},
-  OptionSpec{"detach-share-only", 0, Flag, "false", TG, "bittorrent", "Seeding does not count toward --max-concurrent-downloads."},
-  OptionSpec{"bt-external-ip", 0, Text, "", Global, "bittorrent", "External IP address reported to trackers."},
-  OptionSpec{"bt-external-port", 0, Integer, "0", Global, "bittorrent", "External port reported to trackers (0: listening port).", 0, 65535},
-  OptionSpec{"bt-interface", 0, Text, "", Global, "bittorrent", "Comma-separated interfaces or addresses for peers."},
-  OptionSpec{"bt-proxy", 0, Text, "", Global, "bittorrent", "Proxy for peers and trackers: http://, socks4://, socks5://."},
-  OptionSpec{"bt-anonymous-mode", 0, Flag, "false", Global, "bittorrent", "Hide client identity from peers and trackers."},
-  OptionSpec{"bt-user-agent", 0, Text, "qBittorrent/5.2.3", Global, "bittorrent", "User agent sent to trackers."},
-  OptionSpec{"bt-peer-id-prefix", 0, Text, "-qB5230-", Global, "bittorrent", "Peer ID prefix."},
-  OptionSpec{"bt-peer-blocklist", 0, Path, "", Global, "bittorrent", "Blocklist of peer IP ranges (eMule DAT, P2P or CIDR)."},
-  OptionSpec{"bt-blocklist-scope", 0, Choice, "peers", Global, "bittorrent", "Connections checked against the blocklist.", 0, 0, "peers|peers-and-trackers|all"},
-  OptionSpec{"bt-rate-limit-overhead", 0, Flag, "false", Global, "bittorrent", "Count protocol overhead against speed limits."},
-  OptionSpec{"bt-dht-bootstrap-nodes", 0, Text, "dht.libtorrent.org:25401,dht.transmissionbt.com:6881,router.bittorrent.com:6881,router.utorrent.com:6881", Global, "bittorrent", "DHT bootstrap nodes."},
 
   // Metalink
   OptionSpec{"metalink-file", 'M', Path, "", 0, "metalink", "Metalink file to download."},
   OptionSpec{"follow-metalink", 0, Choice, "true", TG, "metalink", "Start downloaded .metalink files as tasks.", 0, 0, "true|mem|false"},
-
-  // ED2K
-  OptionSpec{"ed2k-server", 0, Text, "", TG, "ed2k", "Comma-separated HOST:PORT servers."},
-  OptionSpec{"ed2k-server-list", 0, Path, "", TG, "ed2k", "server.met file or a list of HOST:PORT lines."},
-  OptionSpec{"ed2k-node-list", 0, Path, "", TG, "ed2k", "nodes.dat file to bootstrap Kad."},
-  OptionSpec{"ed2k-listen-port", 0, Integer, "4662", Global, "ed2k", "TCP port for clients (0: any).", 0, 65535},
-  OptionSpec{"ed2k-udp-listen-port", 0, Integer, "4672", Global, "ed2k", "UDP port for Kad and clients (0: any).", 0, 65535},
-  OptionSpec{"ed2k-port-mapping", 0, Flag, "true", Global, "ed2k", "Forward the ED2K ports with UPnP."},
-  OptionSpec{"ed2k-upload-slots", 0, Integer, "3", Global, "ed2k", "Upload slots in total.", 1, 1000},
-  OptionSpec{"ed2k-max-connections", 0, Integer, "100", Global, "ed2k", "Client connections in total.", 1, 4096},
-  OptionSpec{"ed2k-preview-priority", 0, Flag, "false", TLG, "ed2k", "Download the first and last parts first."},
+  OptionSpec{"select-file", 0, Text, "", Task | Live, "metalink", "Indexes of Metalink files to download, e.g. 1-5,8."},
+  OptionSpec{"show-files", 'S', Flag, "false", 0, "metalink", "Print the files of a Metalink and exit."},
 
   // Media
   OptionSpec{"media", 0, Choice, "auto", TG, "media", "auto detects HLS/DASH; file downloads the raw resource.", 0, 0, "auto|file|hls|dash|collection"},
@@ -196,7 +146,6 @@ constexpr std::array catalog{
   OptionSpec{"on-download-stop", 0, Path, "", Global, "advanced", "Command run when a download stops for any reason."},
   OptionSpec{"on-download-complete", 0, Path, "", Global, "advanced", "Command run when a download completes."},
   OptionSpec{"on-download-error", 0, Path, "", Global, "advanced", "Command run when a download fails."},
-  OptionSpec{"on-bt-download-complete", 0, Path, "", Global, "advanced", "Command run when a torrent finishes downloading (before seeding ends)."},
 };
 // clang-format on
 

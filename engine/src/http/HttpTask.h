@@ -147,9 +147,12 @@ private:
   void write(int64_t offset, std::string data);
   void written(int64_t offset, size_t size, std::error_code error);
   void openOutput(bool truncate);
-  // Where the bytes are: the final path plus --incomplete-suffix while this
-  // task's own file is unfinished.
-  std::string diskPath() const { return path_ + suffix_; }
+  // Where the bytes are: in --temp-files-dir (if configured) or the final
+  // path plus --incomplete-suffix while this task's own file is unfinished.
+  std::string diskPath() const;
+  bool isStagedPath(const std::string& targetPath) const;
+  std::string stagedPathFor(const std::string& targetPath,
+                            const std::string& suffix) const;
   std::string relocatedPath(const std::string& dir) const;
   // The suffix a stored record's file carries, or nullopt when it is gone.
   std::optional<std::string> storedSuffix(const std::string& path) const;
@@ -162,6 +165,7 @@ private:
   std::optional<TransferRecord> storedRecord();
   // Gives the finished file its final name.
   bool publish();
+  void finishSuccess();
   void outputReady(std::error_code error);
   bool decidePath(Worker& worker);
   void changed(const std::string& why);
@@ -209,8 +213,10 @@ private:
   std::string lastModified_;
   std::string contentType_;
   int64_t remoteTime_ = -1;
-  bool owned_ = false;  // the output file belongs to this task
-  std::string suffix_;  // on the unfinished file; see diskPath()
+  std::string tempDir_;
+  bool owned_ = false;     // the output file belongs to this task
+  bool published_ = false; // moved to final path_
+  std::string suffix_;     // on the unfinished file; see diskPath()
   bool ranged_ = true;  // the server honours byte ranges
   bool single_ = false; // one connection only
   // A ranged answer carried more than the length it announced: ask for

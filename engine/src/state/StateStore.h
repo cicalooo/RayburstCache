@@ -32,8 +32,6 @@ std::optional<ByteRanges> decodeRanges(std::string_view text);
 
 // Engine state below --state-dir:
 //   stream/state.db      HTTP and SFTP resume records
-//   bittorrent/          libtorrent session and resume data
-//   ed2k/state.db        ED2K identity, credits and part files
 //   media/               HLS/DASH task state
 class StateStore {
 public:

@@ -233,17 +233,6 @@ void registerMethods(Dispatcher& dispatcher, Engine& engine)
     return json::string(gidOf(*tasks.front()));
   });
 
-  d.add("aria2.addTorrent", [&e](json::array& p) -> json::value {
-    const auto torrent = text::base64Decode(text(p, 0, "torrent"));
-    if (!torrent) {
-      invalid("torrent must be base64");
-    }
-    auto task = createTorrentTask(e, *torrent, strings(p, 1),
-                                  taskOptions(e, optionPairs(p, 2)));
-    e.add(task, position(p, 3));
-    return json::string(gidOf(*task));
-  });
-
   d.add("aria2.addMetalink", [&e](json::array& p) -> json::value {
     const auto metalink = text::base64Decode(text(p, 0, "metalink"));
     if (!metalink) {
@@ -528,9 +517,7 @@ void registerMethods(Dispatcher& dispatcher, Engine& engine)
     return json::string(name.empty() ? "index.html" : name);
   });
 
-  registerBtMethods(d, e);
   registerMediaMethods(d, e);
-  registerEd2kMethods(d, e);
 
   d.add("system.listMethods", [&d](json::array&) -> json::value {
     json::array out;

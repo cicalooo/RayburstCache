@@ -118,7 +118,19 @@ bool MediaTask::manifestType(std::string_view contentType)
 // A task from a saved session shows its recorded progress before it starts.
 void MediaTask::restore()
 {
-  directory_ = engine().state().directory("media");
+  const auto tempDir = resolveTempFilesDir(options());
+  if (!tempDir.empty()) {
+    // Segments and remuxing stay in this cache until the output is published;
+    // the task keeps the directory it started in (see HttpTask::decidePath).
+    if (!options().hasOwn("temp-files-dir")) {
+      options().set("temp-files-dir", tempDir);
+    }
+    directory_ = joinPath(tempDir, ".rayburst-media");
+    createDirectories(directory_);
+  }
+  else {
+    directory_ = engine().state().directory("media");
+  }
   if (fileExists(joinPath(directory_, "state.db"))) {
     try {
       Store store(directory_, gidText(gid()));

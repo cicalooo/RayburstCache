@@ -12,17 +12,16 @@ function(aria2_import_dependency target header)
   unset(${include_variable} CACHE)
   unset(${library_variable} CACHE)
 
+  # RayburstCache: a library built into ARIA2_DEPENDENCY_ROOT (the static
+  # GPAC) wins; everything else comes from the system (curl, OpenSSL, SQLite,
+  # FFmpeg, Expat, zlib), as on Arch Linux.
   find_path(${include_variable}
     NAMES "${header}"
-    PATHS "${ARIA2_DEPENDENCY_ROOT}/include"
-    NO_DEFAULT_PATH
-    NO_CMAKE_FIND_ROOT_PATH
+    HINTS "${ARIA2_DEPENDENCY_ROOT}/include"
     REQUIRED)
   find_library(${library_variable}
     NAMES ${DEPENDENCY_LIBRARIES}
-    PATHS "${ARIA2_DEPENDENCY_ROOT}/lib"
-    NO_DEFAULT_PATH
-    NO_CMAKE_FIND_ROOT_PATH
+    HINTS "${ARIA2_DEPENDENCY_ROOT}/lib"
     REQUIRED)
 
   add_library(${target} UNKNOWN IMPORTED)
@@ -50,50 +49,12 @@ foreach(component avformat avcodec swresample avutil)
     LIBRARIES ${component}
     DEFINITIONS "$<$<COMPILE_LANGUAGE:CXX>:__STDC_CONSTANT_MACROS>")
 endforeach()
-unset(OpenSSL_DIR CACHE)
-set(OpenSSL_DIR "${ARIA2_DEPENDENCY_ROOT}/lib/cmake/OpenSSL")
-find_package(OpenSSL ${ARIA2_MIN_OPENSSL_VERSION} CONFIG REQUIRED
-  PATHS "${ARIA2_DEPENDENCY_ROOT}/lib/cmake/OpenSSL"
-  NO_DEFAULT_PATH
-  NO_CMAKE_FIND_ROOT_PATH)
 
-unset(LibtorrentRasterbar_DIR CACHE)
-unset(Boost_DIR CACHE)
-unset(Boost_INCLUDE_DIR CACHE)
-set(Boost_NO_BOOST_CMAKE ON)
-set(Boost_NO_SYSTEM_PATHS ON)
-set(Boost_INCLUDE_DIR "${ARIA2_BOOST_ROOT}")
-set(BOOST_ROOT "${ARIA2_BOOST_ROOT}")
-find_package(LibtorrentRasterbar ${ARIA2_MIN_LIBTORRENT_VERSION}
-  CONFIG REQUIRED
-  PATHS "${ARIA2_DEPENDENCY_ROOT}/lib/cmake/LibtorrentRasterbar"
-  NO_DEFAULT_PATH
-  NO_CMAKE_FIND_ROOT_PATH)
-
-unset(CURL_DIR CACHE)
-set(CURL_DIR "${ARIA2_DEPENDENCY_ROOT}/lib/cmake/CURL")
-set(LIBSSH2_INCLUDE_DIR "${ARIA2_DEPENDENCY_ROOT}/include" CACHE PATH "" FORCE)
-set(LIBSSH2_LIBRARY "${ARIA2_DEPENDENCY_ROOT}/lib/libssh2.a" CACHE FILEPATH "" FORCE)
-set(LIBSSH2_USE_STATIC_LIBS ON CACHE BOOL "" FORCE)
-set(NGHTTP2_INCLUDE_DIR "${ARIA2_DEPENDENCY_ROOT}/include" CACHE PATH "" FORCE)
-set(NGHTTP2_LIBRARY "${ARIA2_DEPENDENCY_ROOT}/lib/libnghttp2.a" CACHE FILEPATH "" FORCE)
-set(NGHTTP2_USE_STATIC_LIBS ON CACHE BOOL "" FORCE)
-set(ZLIB_ROOT "${ARIA2_DEPENDENCY_ROOT}" CACHE PATH "" FORCE)
-set(ZLIB_INCLUDE_DIR "${ARIA2_DEPENDENCY_ROOT}/include" CACHE PATH "" FORCE)
-set(ZLIB_LIBRARY "${ARIA2_DEPENDENCY_ROOT}/lib/libz.a" CACHE FILEPATH "" FORCE)
-set(ZLIB_LIBRARY_RELEASE "${ARIA2_DEPENDENCY_ROOT}/lib/libz.a" CACHE FILEPATH "" FORCE)
-set(ZLIB_USE_STATIC_LIBS ON CACHE BOOL "" FORCE)
-find_package(CURL CONFIG REQUIRED
-  PATHS "${ARIA2_DEPENDENCY_ROOT}/lib/cmake/CURL"
-  NO_DEFAULT_PATH
-  NO_CMAKE_FIND_ROOT_PATH)
-get_target_property(aria2_curl_link_libraries CURL::libcurl_static
-  INTERFACE_LINK_LIBRARIES)
-list(FILTER aria2_curl_link_libraries EXCLUDE REGEX ".*ZLIB::ZLIB.*")
-set_property(TARGET CURL::libcurl_static PROPERTY INTERFACE_LINK_LIBRARIES
-  "${aria2_curl_link_libraries}")
-
+# System curl and OpenSSL. libtorrent (BitTorrent) is not part of this build.
+find_package(OpenSSL REQUIRED)
+find_package(CURL REQUIRED)
 find_package(Threads REQUIRED)
+
 add_library(aria2_spdlog INTERFACE)
 add_library(spdlog::spdlog_header_only ALIAS aria2_spdlog)
 target_include_directories(aria2_spdlog INTERFACE
