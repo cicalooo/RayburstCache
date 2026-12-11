@@ -137,7 +137,7 @@ function clearProxyOptions(): Aria2EngineOptions {
 }
 
 function clearDownloadProxyOptions(): Aria2EngineOptions {
-  return { ...clearProxyOptions(), 'bt-proxy': '' }
+  return clearProxyOptions()
 }
 
 function addProxyCredentials(options: Aria2EngineOptions, username?: string, password?: string): void {
@@ -163,11 +163,7 @@ export function buildDownloadProxyOptions(proxy: ProxyConfig): Aria2EngineOption
     addProxyCredentials(options, proxy.username, proxy.password)
     if (proxy.bypass?.trim()) options['no-proxy'] = proxy.bypass.trim()
   }
-  if (hasProxyScope(proxy, PROXY_SCOPES.BITTORRENT)) {
-    options['bt-proxy'] = buildProxyUrlWithCredentials(proxy) ?? ''
-  }
   if (!hasDownloadScope(proxy)) Object.assign(options, clearProxyOptions())
-  if (!hasProxyScope(proxy, PROXY_SCOPES.BITTORRENT)) options['bt-proxy'] = ''
   return options
 }
 

@@ -16,13 +16,7 @@ const { t } = useI18n()
 const { isWindows } = usePlatform()
 const message = useAppMessage()
 const { status, pending, busy, refreshAll, setDefault } = useProtocolHandlers()
-const options = computed(() => [
-  { key: 'rayburst' as const, label: 'Rayburst [rayburst://]' },
-  { key: '.torrent' as const, label: 'BitTorrent [.torrent]' },
-  { key: 'magnet' as const, label: t('preferences.protocol-magnet') },
-  { key: 'ed2k' as const, label: t('preferences.protocol-ed2k') },
-  { key: 'thunder' as const, label: t('preferences.protocol-thunder') },
-])
+const options = computed(() => [{ key: 'rayburst' as const, label: 'Rayburst [rayburst://]' }])
 const labels = computed(() => ({
   current: t('preferences.association-current'),
   other: t('preferences.association-other'),

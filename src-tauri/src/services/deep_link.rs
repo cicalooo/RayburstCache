@@ -50,18 +50,15 @@ impl PendingDeepLinkState {
 /// Return only argv entries that represent external download inputs.
 ///
 /// Used by the desktop single-instance callback. CLI flags are ignored; URL
-/// schemes and supported local metadata/torrent files are forwarded.
+/// schemes are forwarded (magnet and ED2K links are refused later, with a
+/// message, by the task service).
 pub fn filter_external_input_args(args: &[String]) -> Vec<String> {
     args.iter()
         .filter(|arg| {
             if arg.starts_with('-') {
                 return false;
             }
-            let lower = arg.to_lowercase();
-            lower.contains("://")
-                || lower.starts_with("magnet:")
-                || lower.starts_with("ed2k://")
-                || lower.ends_with(".torrent")
+            arg.contains("://")
         })
         .cloned()
         .collect()
@@ -231,11 +228,12 @@ mod tests {
     #[test]
     fn filters_supported_external_inputs_from_argv() {
         let args = vec![
-            "/Applications/Rayburst.app".to_string(),
+            "/usr/bin/rayburstcache".to_string(),
             "--flag".to_string(),
-            "file:///Users/example/ubuntu.torrent".to_string(),
+            "https://example.com/model.safetensors".to_string(),
+            "rayburst://add?url=https%3A%2F%2Fexample.com%2Fa.zip".to_string(),
             "magnet:?xt=urn:btih:abc".to_string(),
-            "ed2k://|file|ubuntu.iso|123|0123456789abcdef0123456789abcdef|/".to_string(),
+            "/home/example/ubuntu.torrent".to_string(),
             "notes.txt".to_string(),
         ];
 
@@ -244,9 +242,8 @@ mod tests {
         assert_eq!(
             filtered,
             vec![
-                "file:///Users/example/ubuntu.torrent".to_string(),
-                "magnet:?xt=urn:btih:abc".to_string(),
-                "ed2k://|file|ubuntu.iso|123|0123456789abcdef0123456789abcdef|/".to_string()
+                "https://example.com/model.safetensors".to_string(),
+                "rayburst://add?url=https%3A%2F%2Fexample.com%2Fa.zip".to_string(),
             ]
         );
     }

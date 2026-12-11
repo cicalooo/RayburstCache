@@ -152,23 +152,16 @@ const { form, isDirty, handleSave, handleReset, patchSnapshot, resetSnapshot, co
 })
 
 // ── Download capture ─────────────────────────────────────────────────
-type ClipboardType = 'http' | 'sftp' | 'magnet' | 'ed2k' | 'thunder' | 'btHash'
-const clipboardTypes: ClipboardType[] = ['http', 'sftp', 'magnet', 'ed2k', 'thunder', 'btHash']
+// RayburstCache offers HTTP(S) and SFTP links only.
+type ClipboardType = 'http' | 'sftp'
+const clipboardTypes: ClipboardType[] = ['http', 'sftp']
 const clipboardTypeOptions = computed(() => [
   { label: t('preferences.clipboard-http'), value: 'http' },
   { label: t('preferences.clipboard-sftp'), value: 'sftp' },
-  { label: t('preferences.clipboard-magnet'), value: 'magnet' },
-  { label: t('preferences.clipboard-ed2k'), value: 'ed2k' },
-  { label: t('preferences.clipboard-thunder'), value: 'thunder' },
-  { label: t('preferences.clipboard-bt-hash'), value: 'btHash' },
 ])
 const clipboardFieldByType: Record<ClipboardType, keyof typeof form.value> = {
   http: 'clipboardHttp',
   sftp: 'clipboardSftp',
-  magnet: 'clipboardMagnet',
-  ed2k: 'clipboardEd2k',
-  thunder: 'clipboardThunder',
-  btHash: 'clipboardBtHash',
 }
 const selectedClipboardTypes = computed<string[]>({
   get: () => clipboardTypes.filter((type) => !!form.value[clipboardFieldByType[type]]),

@@ -11,16 +11,9 @@ pub(super) async fn prepare(
     if let Some(name) = options.get("out").and_then(serde_json::Value::as_str) {
         super::validate_filename(name)?;
     }
-    if uris.iter().any(|uri| {
-        uri.trim_start()
-            .to_ascii_lowercase()
-            .starts_with("ed2k://|file|")
-    }) {
-        crate::commands::ed2k::inject_managed_ed2k_bootstrap_options(app, options)?;
-    }
+    reject_unsupported_sources(uris)?;
     let database = app.state::<crate::database::DatabaseState>();
     apply_saved_credentials(&database.0, uris, options).await?;
-    crate::services::tasks::bittorrent::prepare(app, uris, options).await?;
     let mut automatic = false;
     if uris
         .iter()
@@ -58,6 +51,25 @@ pub(super) async fn prepare(
         engine.tasks.set_automatic(gid, true).await;
     }
     Ok(automatic_gid)
+}
+
+/// RayburstCache handles HTTP(S), FTP, SFTP and HLS/DASH only: magnet and
+/// ED2K links fail here, before the engine, with one clear message.
+fn reject_unsupported_sources(uris: &[String]) -> Result<(), AppError> {
+    let unsupported = uris.iter().find(|uri| {
+        let uri = uri.trim_start();
+        ["magnet:", "ed2k:"].iter().any(|scheme| {
+            uri.get(..scheme.len())
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+        })
+    });
+    match unsupported {
+        Some(uri) => Err(AppError::InvalidInput(format!(
+            "RayburstCache does not download BitTorrent or ED2K links: {}",
+            uri.chars().take(48).collect::<String>()
+        ))),
+        None => Ok(()),
+    }
 }
 
 pub(super) async fn finish(

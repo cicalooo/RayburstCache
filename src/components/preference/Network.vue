@@ -9,7 +9,7 @@ import { usePreferenceNumericValidation } from '@/composables/usePreferenceNumer
 import { useSystemProxyDetect } from '@/composables/useSystemProxyDetect'
 import { getErrorMessage } from '@shared/utils/errorMessage'
 import { useAppMessage } from '@/composables/useAppMessage'
-import { PROXY_SCOPE_OPTIONS, PROXY_SCOPES } from '@shared/constants'
+import { PROXY_SCOPE_OPTIONS } from '@shared/constants'
 import {
   buildNetworkForm,
   buildNetworkSystemConfig,
@@ -59,8 +59,7 @@ const proxyScopeOptions = PROXY_SCOPE_OPTIONS.map((s: string) => ({
   value: s,
 }))
 
-// BitTorrent's proxy is set once for the engine, so it cannot follow the system's.
-const systemProxyScopeOptions = proxyScopeOptions.filter((option) => option.value !== PROXY_SCOPES.BITTORRENT)
+const systemProxyScopeOptions = proxyScopeOptions
 
 // ── Proxy detection ─────────────────────────────────────────────────
 const { detecting: detectingProxy, detect: detectProxy } = useSystemProxyDetect({
@@ -313,10 +312,6 @@ onMounted(() => {
 
         <!-- Connection -->
         <NDivider title-placement="left">{{ t('preferences.connection-section') }}</NDivider>
-        <NFormItem label="UPnP/NAT-PMP">
-          <NSwitch v-model:value="form.enableUpnp" />
-        </NFormItem>
-
         <NFormItem
           :label="t('preferences.connect-timeout')"
           v-bind="configFieldProps('connectTimeout', form.connectTimeout)"

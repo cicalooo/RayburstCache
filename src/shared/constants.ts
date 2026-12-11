@@ -334,17 +334,13 @@ export const DEFAULT_APP_CONFIG = {
     username: '',
     password: '',
     bypass: '',
-    scope: ['download', 'bittorrent', 'update-app', 'update-trackers'],
+    scope: ['download', 'update-app'],
   },
   clipboard: {
     enable: true,
     background: false,
     http: true,
     sftp: true,
-    magnet: true,
-    ed2k: true,
-    thunder: true,
-    btHash: true,
     httpFilesOnly: true,
   },
   extensionDownloadBehavior: 'confirm' as const,
@@ -417,20 +413,14 @@ export const PROXY_SCOPES = {
   UPDATE_TRACKERS: 'update-trackers',
 }
 
-export const PROXY_SCOPE_OPTIONS = [
-  PROXY_SCOPES.DOWNLOAD,
-  PROXY_SCOPES.BITTORRENT,
-  PROXY_SCOPES.UPDATE_APP,
-  PROXY_SCOPES.UPDATE_TRACKERS,
-]
+/** Scopes the proxy settings offer; RayburstCache has no BitTorrent or tracker lists. */
+export const PROXY_SCOPE_OPTIONS = [PROXY_SCOPES.DOWNLOAD, PROXY_SCOPES.UPDATE_APP]
 
 export const NONE_SELECTED_FILES = 'none'
 export const SELECTED_ALL_FILES = 'all'
 
-export const COMMON_RESOURCE_TAGS = ['http://', 'https://', 'sftp://', 'magnet:', 'ed2k://']
-export const THUNDER_RESOURCE_TAGS = ['thunder://']
-
-export const RESOURCE_TAGS = [...COMMON_RESOURCE_TAGS, ...THUNDER_RESOURCE_TAGS]
+/** Links RayburstCache offers from the clipboard: no magnet, ED2K or Thunder links. */
+export const RESOURCE_TAGS = ['http://', 'https://', 'sftp://']
 
 /** Memory-safety guard: reject clipboard content longer than this (characters). */
 export const DETECT_RESOURCE_MAX_CHARS = 100_000

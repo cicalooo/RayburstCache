@@ -185,10 +185,8 @@ pub async fn set_default_protocol_client(app: AppHandle, protocol: String) -> Re
 }
 
 fn validate_protocol(protocol: &str) -> Result<(), AppError> {
-    if matches!(
-        protocol,
-        ".torrent" | "rayburst" | "magnet" | "ed2k" | "thunder"
-    ) {
+    // RayburstCache registers no BitTorrent, magnet, ED2K or Thunder handlers.
+    if protocol == "rayburst" {
         Ok(())
     } else {
         Err(AppError::Protocol("Unsupported protocol".into()))
@@ -259,7 +257,7 @@ pub(crate) fn repair_activation_protocol(app: &AppHandle) {
 #[cfg(windows)]
 pub(crate) async fn protocol_diagnostics(_app: &AppHandle) -> serde_json::Value {
     let mut protocols = serde_json::Map::new();
-    for scheme in [".torrent", "rayburst", "magnet", "ed2k", "thunder"] {
+    for scheme in ["rayburst"] {
         let snapshot = match windows::handler(scheme) {
             Ok(handler) => serde_json::json!({
                 "handler": handler.path,
@@ -276,7 +274,7 @@ pub(crate) async fn protocol_diagnostics(_app: &AppHandle) -> serde_json::Value 
 #[cfg(target_os = "macos")]
 pub(crate) async fn protocol_diagnostics(app: &AppHandle) -> serde_json::Value {
     let mut associations = serde_json::Map::new();
-    for scheme in [".torrent", "rayburst", "magnet", "ed2k", "thunder"] {
+    for scheme in ["rayburst"] {
         let snapshot = match get_association_status(app.clone(), scheme.into()).await {
             Ok(status) => serde_json::json!(status),
             Err(error) => serde_json::json!({ "error": error.to_string() }),
@@ -310,14 +308,13 @@ mod tests {
 
     #[test]
     fn protocol_changes_require_a_production_build_and_supported_scheme() {
-        for scheme in [".torrent", "rayburst", "magnet", "ed2k", "thunder"] {
-            let result = validate_protocol_change(scheme);
-            if tauri::is_dev() {
-                assert!(result.unwrap_err().to_string().contains("development mode"));
-            } else {
-                assert!(result.is_ok());
-            }
+        let result = validate_protocol_change("rayburst");
+        if tauri::is_dev() {
+            assert!(result.unwrap_err().to_string().contains("development mode"));
+        } else {
+            assert!(result.is_ok());
         }
         assert!(validate_protocol_change("https").is_err());
+        assert!(validate_protocol_change("magnet").is_err());
     }
 }

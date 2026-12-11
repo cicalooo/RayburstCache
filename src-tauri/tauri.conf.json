@@ -40,23 +40,11 @@
     "createUpdaterArtifacts": false,
     "externalBin": ["binaries/aria2-next", "generated-binaries/rayburst-browser-launcher"],
     "resources": [
-      "data/ed2k-bootstrap/server.met",
-      "data/ed2k-bootstrap/nodes.dat",
-      "data/bt-peer-blocklist.txt",
       "data/dbip-country-lite.mmdb",
       "native-messaging/manifests/chromium.json",
       "native-messaging/manifests/firefox.json"
     ],
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
-    "fileAssociations": [
-      {
-        "ext": ["torrent"],
-        "name": "BitTorrent",
-        "mimeType": "application/x-bittorrent",
-        "description": "BitTorrent File",
-        "role": "Viewer"
-      }
-    ],
     "macOS": {
       "minimumSystemVersion": "11.0",
       "signingIdentity": "-",
@@ -130,7 +118,7 @@
     },
     "deep-link": {
       "desktop": {
-        "schemes": ["magnet", "ed2k", "thunder", "rayburst"]
+        "schemes": ["rayburst"]
       }
     }
   }

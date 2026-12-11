@@ -149,10 +149,7 @@ fn prepare_engine_args(
     let state_dir_string = path_to_safe_string(&state_dir);
 
     let (log_file_path, log_level) = engine_log_config(app)?;
-    let ed2k_bootstrap = crate::commands::ed2k::ensure_ed2k_bootstrap_cache(app)
-        .map_err(|error| format!("Failed to prepare ED2K bootstrap cache: {error}"))?;
-    let bt_peer_blocklist = crate::commands::bt_blocklist::startup_blocklist_path(app)
-        .map_err(|error| format!("Failed to prepare BT peer blocklist: {error}"))?;
+    let temp_files_dir = crate::temp_cache::usable_dir(config);
     let runtime_config = generate_runtime_config(
         app,
         config,
@@ -161,9 +158,7 @@ fn prepare_engine_args(
             state_dir: &state_dir_string,
             log_file_path: &log_file_path,
             log_level: &log_level,
-            ed2k_server_list: &ed2k_bootstrap.0,
-            ed2k_node_list: &ed2k_bootstrap.1,
-            bt_peer_blocklist: bt_peer_blocklist.as_deref(),
+            temp_files_dir: temp_files_dir.as_deref(),
         },
     )?;
     Ok(runtime_config_args(&runtime_config))

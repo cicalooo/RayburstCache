@@ -17,6 +17,7 @@ mod native_messaging;
 mod navigation;
 mod proxy_bypass;
 mod services;
+mod temp_cache;
 mod tray;
 mod webkit;
 
@@ -352,8 +353,6 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(std::sync::Arc::new(services::pump::Pump::new()));
     app.manage(services::speed::SpeedSchedulerState::new());
     app.manage(services::aria2_events::Aria2EventState::new());
-    app.manage(services::bt_blocklist::BtPeerBlocklistServiceState::new());
-    app.manage(commands::bt_blocklist::BtPeerBlocklistUpdateState::new());
     app.manage(services::http_api::HttpApiState::new());
     app.manage(services::downloads::Handoffs::default());
     app.manage(commands::DownloadPreviewState::default());
@@ -820,15 +819,8 @@ pub fn run() {
             commands::download_update,
             commands::apply_update,
             commands::cancel_update,
-            commands::get_ed2k_bootstrap_status,
-            commands::sync_ed2k_bootstrap_files,
-            commands::get_bt_peer_blocklist_status,
-            commands::sync_bt_peer_blocklist,
-            commands::reconcile_bt_peer_blocklist,
-            commands::check_bt_peer_blocklist_rules,
             commands::set_dock_visible,
             commands::minimize_to_tray,
-            commands::fetch_tracker_sources,
             commands::is_autostart_launch,
             commands::gpu_acceleration_unstable,
             commands::start_file_drag,
@@ -846,6 +838,7 @@ pub fn run() {
             commands::get_engine_conf_path,
             commands::get_association_status,
             commands::set_default_protocol_client,
+            temp_cache::check_temp_files_dir,
             commands::open_default_apps_settings,
             commands::fetch_remote_bytes,
             commands::preview_download,
@@ -919,9 +912,6 @@ pub fn run() {
             commands::preview_site_rules,
             commands::aria2_add_torrent,
             commands::aria2_inspect_torrent,
-            commands::aria2_ed2k_search,
-            commands::aria2_get_ed2k_search_results,
-            commands::aria2_cleanup_ed2k_search,
             commands::aria2_force_remove,
             commands::aria2_delete_task,
             commands::task_file_states,

@@ -8,7 +8,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { logger } from '@shared/logger'
-import { detectExternalInputKind, detectKind, createBatchItem, reissueBatchItem } from '@shared/utils/batchHelpers'
+import { detectExternalInputKind, createBatchItem, reissueBatchItem } from '@shared/utils/batchHelpers'
 import { summarizeExternalInput } from '@shared/utils/externalInputDiagnostics'
 import { submitManualUris } from '@/composables/useAddTaskSubmit'
 import { usePreferenceStore } from '@/stores/preference'
@@ -36,11 +36,6 @@ export interface DeepLinkHandlingResult {
   queued: number
   autoSubmitted: number
   ignored: number
-}
-
-function normalizeFileUriPath(url: string): string {
-  const decodedPath = decodeURIComponent(url.replace(/^file:\/\//i, ''))
-  return /^\/[A-Za-z]:[\\/]/.test(decodedPath) ? decodedPath.slice(1) : decodedPath
 }
 
 export const useAppStore = defineStore('app', () => {
@@ -116,7 +111,10 @@ export const useAppStore = defineStore('app', () => {
    * the pending batch, then opens the add-task dialog.
    * @returns Number of duplicate items skipped.
    */
-  function enqueueBatch(items: BatchItem[]): number {
+  function enqueueBatch(incoming: BatchItem[]): number {
+    // RayburstCache has no BitTorrent: local .torrent files never become tasks.
+    const items = incoming.filter((item) => item.kind !== 'torrent')
+    if (items.length < incoming.length) logger.warn('AppStore.enqueueBatch', 'torrent files are not supported')
     if (items.length === 0) return 0
     if (addTaskForwarder) {
       addTaskForwarder({ items })
@@ -221,12 +219,10 @@ export const useAppStore = defineStore('app', () => {
         lower.startsWith('thunder://')
       const isLocalPath = !isRemoteUri && !isFileUri && (!/^[a-z][a-z0-9+.-]*:/i.test(url) || /^[a-z]:[\\/]/i.test(url))
 
-      // Only treat as a file-based batch item if it's a LOCAL path or file:// URI
+      // RayburstCache has no BitTorrent: local .torrent files are not opened.
       const hasFileExt = FILE_EXTS.some((ext) => lower.endsWith(ext))
       if ((isLocalPath || isFileUri) && hasFileExt) {
-        const filePath = isFileUri ? normalizeFileUriPath(url) : url
-        const kind = detectKind(filePath)
-        items.push(createBatchItem(kind, filePath))
+        result.ignored += 1
       } else if (lower.startsWith('magnet:')) {
         items.push(createBatchItem('uri', url))
       } else if (lower.startsWith('ed2k://')) {
@@ -234,8 +230,8 @@ export const useAppStore = defineStore('app', () => {
       } else if (lower.startsWith('thunder://')) {
         items.push(createBatchItem('uri', url))
       } else if (isRemoteUri) {
-        const kind = detectExternalInputKind(url)
-        items.push(createBatchItem(kind, url))
+        // A remote .torrent is saved as an ordinary file.
+        items.push(createBatchItem('uri', url))
       }
     }
 
@@ -307,10 +303,9 @@ export const useAppStore = defineStore('app', () => {
     const downloadUrl = input.url
     const preferenceStore = usePreferenceStore()
     const detected = detectExternalInputKind(downloadUrl)
-    // A saved .torrent is an ordinary file; the engine does not follow it (#50).
-    const keepTorrentFile =
-      preferenceStore.config.extensionTorrentAction === 'save' || !preferenceStore.config.bittorrentEnabled
-    const kind = detected === 'torrent' && keepTorrentFile ? 'uri' : detected
+    // RayburstCache has no BitTorrent: a captured .torrent is saved as an
+    // ordinary file, which the engine does not follow (#50).
+    const kind = detected === 'torrent' ? 'uri' : detected
     const resolvedHint = input.filename?.trim() ?? ''
     const context = buildExternalContext(input)
 

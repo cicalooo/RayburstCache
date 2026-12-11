@@ -130,10 +130,6 @@ function normalizeClipboard(value: unknown): ClipboardConfig {
     background: typeof saved.background === 'boolean' ? saved.background : defaults.background,
     http: typeof saved.http === 'boolean' ? saved.http : defaults.http,
     sftp: typeof saved.sftp === 'boolean' ? saved.sftp : defaults.sftp,
-    magnet: typeof saved.magnet === 'boolean' ? saved.magnet : defaults.magnet,
-    ed2k: typeof saved.ed2k === 'boolean' ? saved.ed2k : defaults.ed2k,
-    thunder: typeof saved.thunder === 'boolean' ? saved.thunder : defaults.thunder,
-    btHash: typeof saved.btHash === 'boolean' ? saved.btHash : defaults.btHash,
     httpFilesOnly: typeof saved.httpFilesOnly === 'boolean' ? saved.httpFilesOnly : defaults.httpFilesOnly,
   }
 }

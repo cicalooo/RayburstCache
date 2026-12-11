@@ -77,10 +77,6 @@ pub struct ClipboardConfig {
     pub background: bool,
     pub http: bool,
     pub sftp: bool,
-    pub magnet: bool,
-    pub ed2k: bool,
-    pub thunder: bool,
-    pub bt_hash: bool,
     pub http_files_only: bool,
 }
 
@@ -91,10 +87,6 @@ impl Default for ClipboardConfig {
             background: false,
             http: true,
             sftp: true,
-            magnet: true,
-            ed2k: true,
-            thunder: true,
-            bt_hash: true,
             http_files_only: true,
         }
     }

@@ -29,11 +29,10 @@ beforeEach(() => {
 })
 
 describe('association settings', () => {
-  it('keeps file and Rayburst repair actions available after a failed query', async () => {
+  it('keeps the Rayburst repair action available after a failed query', async () => {
     invoke.mockResolvedValue({ state: 'error', handler: null, error: 'native failure', canChange: true })
     const wrapper = mount(PreferenceAssociations)
     await flushPromises()
-    expect(wrapper.text()).toContain('BitTorrent [.torrent]')
     expect(wrapper.text()).toContain('Rayburst [rayburst://]')
     const repair = wrapper.get('button[aria-label="Rayburst [rayburst://]: preferences.association-repair"]')
     expect(repair.attributes('disabled')).toBeUndefined()

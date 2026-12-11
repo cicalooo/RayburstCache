@@ -17,14 +17,11 @@ import { useHistoryStore } from './stores/history'
 import { useDatabaseStore } from './stores/database'
 import { useEngineStore } from './stores/engine'
 import aria2Api from './api/aria2'
-import { DEFAULT_TRACKER_SOURCE, ENGINE_RPC_PORT, PROXY_SCOPES } from '@shared/constants'
-import { convertTrackerDataToLine, convertTrackerDataToComma } from '@shared/utils/tracker'
+import { ENGINE_RPC_PORT } from '@shared/constants'
 import { logger } from '@shared/logger'
 import { getErrorMessage } from '@shared/utils/errorMessage'
 import { resolveUserVisibleDownloadDir, shouldPersistResolvedDownloadDir } from '@shared/utils/userVisibleDirectory'
 import { getUpdateProxy } from '@/composables/useUpdateFlow'
-import { resolveAppProxyUrl } from '@shared/utils/proxy'
-import { checkSyncDue } from '@shared/utils/syncSchedule'
 import type { AppConfig, TauriUpdate } from '@shared/types'
 import App from './App.vue'
 import AppProviders from './AppProviders.vue'
@@ -179,82 +176,6 @@ if (isFloatWindow) {
     } catch (e) {
       logger.debug('Updater', 'update_check_failed', { reason: getErrorMessage(e) })
     }
-  }
-
-  async function syncBtTrackersIfDue(startup: boolean) {
-    const config = preferenceStore.config
-    if (
-      !checkSyncDue({
-        enabled: !!config.btTrackerAutoSync,
-        intervalHours: Number(config.btTrackerSyncIntervalHours),
-        lastSyncTime: Number(config.lastSyncTrackerTime),
-        now: Date.now(),
-        startup,
-      })
-    ) {
-      return
-    }
-
-    const sources = config.trackerSource?.length ? config.trackerSource : DEFAULT_TRACKER_SOURCE
-    try {
-      const result = await preferenceStore.fetchBtTracker(sources)
-      const text = convertTrackerDataToLine(result.data)
-      if (!text) return
-
-      const comma = convertTrackerDataToComma(result.data)
-      await preferenceStore.updateAndSave({
-        btTracker: comma,
-        lastSyncTrackerTime: Date.now(),
-      })
-
-      const { invoke } = await import('@tauri-apps/api/core')
-      const { buildSystemConfigFromAppConfig } = await import('@shared/utils/systemConfig')
-      await invoke('replace_system_config', {
-        config: buildSystemConfigFromAppConfig(preferenceStore.config, preferenceStore.config.dir),
-      })
-      if (engineStore.isReady) {
-        await aria2Api.changeGlobalOption({ 'bt-tracker': comma } as Partial<AppConfig>)
-      }
-      logger.info('Tracker', `Auto-synced: ${result.data.length}/${sources.length} source(s) succeeded`)
-    } catch (e) {
-      logger.debug('Tracker', 'auto-sync failed: ' + (e as Error).message)
-    }
-  }
-
-  async function syncEd2kBootstrapIfDue(startup: boolean) {
-    const config = preferenceStore.config
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      const status = await invoke<{ serverMetModified: number | null; nodesDatModified: number | null }>(
-        'get_ed2k_bootstrap_status',
-      )
-      const lastSync = Math.max(status.serverMetModified ?? 0, status.nodesDatModified ?? 0)
-      if (
-        !checkSyncDue({
-          enabled: !!config.ed2kBootstrapAutoSync,
-          intervalHours: Number(config.ed2kBootstrapSyncIntervalHours),
-          lastSyncTime: lastSync,
-          now: Date.now(),
-          startup,
-        })
-      ) {
-        return
-      }
-
-      await invoke('sync_ed2k_bootstrap_files', {
-        serverMetUrl: config.ed2kServerMetUrl,
-        nodesDatUrl: config.ed2kNodesDatUrl,
-        proxy: resolveAppProxyUrl(config.proxy, PROXY_SCOPES.UPDATE_TRACKERS) ?? undefined,
-      })
-      logger.info('ED2K', 'Bootstrap files auto-synced')
-    } catch (e) {
-      logger.debug('ED2K.bootstrapAutoSync', e)
-    }
-  }
-
-  function syncNetworkSourcesIfDue(startup: boolean) {
-    void syncBtTrackersIfDue(startup)
-    void syncEd2kBootstrapIfDue(startup)
   }
 
   // ---------------------------------------------------------------------------
@@ -416,7 +337,6 @@ if (isFloatWindow) {
 
     // ── Phase 4: deferred non-critical tasks ───────────────────────────────
     autoCheckForUpdate()
-    syncNetworkSourcesIfDue(true)
 
     // Initialize download history database, then schedule lightweight cleanup.
     historyStore
@@ -446,8 +366,6 @@ if (isFloatWindow) {
         setInterval(runCleanup, 1_800_000)
       })
       .catch((e) => logger.warn('HistoryDB', 'init failed: ' + e))
-
-    setInterval(() => syncNetworkSourcesIfDue(false), 3_600_000)
 
     // Warm up Tauri FS plugin IPC channel to eliminate cold-start delay on first
     // file operation (e.g. task deletion).

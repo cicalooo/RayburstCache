@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
 /**
- * @fileoverview Add task dialog: dual-tab layout (URI / Torrent) with AutoAnimate list transitions.
+ * @fileoverview Add task dialog for HTTP(S), FTP, SFTP and HLS/DASH links, with AutoAnimate list transitions.
  * It fills the standalone add-task window.
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
@@ -18,7 +18,6 @@ import { knownBatchSize, useFreeSpace } from '@/composables/useFreeSpace'
 import { ADD_TASK_TYPE } from '@shared/constants'
 import { bytesToSize, detectResource } from '@shared/utils'
 import {
-  createBatchItem,
   mergeRawUriLines,
   normalizeUriLines,
   extractDecodedFilename,
@@ -39,6 +38,9 @@ import type { AddTaskForm, ManualUriSubmitResult } from '@/composables/useAddTas
 import { isValidAria2ProxyUrl } from '@shared/utils/proxy'
 import { handleTaskStart } from '@/composables/useTaskNotifyHandlers'
 import { isMagnetUri } from '@/composables/useMagnetFlow'
+
+/** RayburstCache downloads no BitTorrent, magnet or ED2K links. */
+const isUnsupportedP2pUri = (uri: string) => isMagnetUri(uri) || /^ed2k:/i.test(uri)
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { logger } from '@shared/logger'
 import { getErrorMessage } from '@shared/utils/errorMessage'
@@ -53,12 +55,7 @@ import { findMatchingUserAgentRule, resolveUserAgent } from '@shared/utils/userA
 import { parseChecksum } from '@shared/utils/checksum'
 import { findDuplicateTasks, type DuplicateTask } from '@/api/aria2'
 
-import {
-  isRemoteTorrentSource,
-  resolveUnresolvedItems,
-  retryTorrentInspection,
-  chooseTorrentFile as chooseTorrentFileImpl,
-} from '@/composables/useAddTaskFileOps'
+import { resolveUnresolvedItems } from '@/composables/useAddTaskFileOps'
 import {
   NCard,
   NTabs,
@@ -71,21 +68,17 @@ import {
   NSpace,
   NIcon,
   NInputGroup,
-  NTag,
-  NEllipsis,
   NSpin,
   NText,
   NCheckbox,
   useDialog,
 } from 'naive-ui'
 import { useAppMessage } from '@/composables/useAppMessage'
-import type { BatchItem, BatchItemKind, BtFileSelectionItem, UserAgentProfile } from '@shared/types'
-import { FolderOpenOutline, CloudUploadOutline } from '@vicons/ionicons5'
-import { vMotionAutoAnimate } from '@/directives/motionAutoAnimate'
+import type { BatchItem, BatchItemKind, UserAgentProfile } from '@shared/types'
+import { FolderOpenOutline } from '@vicons/ionicons5'
 import { defaultMediaOptions, mediaOutputHint } from '@shared/utils/media'
 import AdvancedOptions from './addtask/AdvancedOptions.vue'
 import DirectoryPopover from '@/components/common/DirectoryPopover.vue'
-import BtFileSelector from '@/components/task/BtFileSelector.vue'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ close: []; submitted: [] }>()
@@ -289,23 +282,6 @@ const batch = computed(() => appStore.pendingBatch)
 const hasBatch = computed(() => batch.value.length > 0)
 const fileItems = computed(() => batch.value.filter((i) => i.kind !== 'uri'))
 const selectedItem = computed(() => fileItems.value[selectedBatchIndex.value] ?? null)
-const selectedTorrentFiles = computed<BtFileSelectionItem[]>(() =>
-  (selectedItem.value?.torrentMeta?.files ?? []).map((file) => {
-    const pathParts = file.path.split(/[/\\]/)
-    return {
-      index: Number(file.index),
-      name: pathParts[pathParts.length - 1] || file.path,
-      path: file.path,
-      length: Number(file.length),
-    }
-  }),
-)
-const selectedFileIndices = computed<number[]>({
-  get: () => selectedItem.value?.selectedFileIndices ?? [],
-  set: (indices) => {
-    if (selectedItem.value) selectedItem.value.selectedFileIndices = indices
-  },
-})
 const torrentItemsReady = computed(() =>
   fileItems.value.every((item) => item.inspectionState === 'ready' && Boolean(item.selectedFileIndices?.length)),
 )
@@ -625,13 +601,7 @@ async function prepare(visible: boolean, onCleanup: (cleanup: () => void) => voi
       if (text && detectResource(text, preferenceStore.config.clipboard)) {
         // The main window must not offer this link again once it is here (#751).
         void invoke('clipboard_offer', { text }).catch(() => {})
-        // Copied .torrent links open their file lists at once (#737).
-        const lines = normalizeUriLines(text)
-        if (preferenceStore.config.bittorrentEnabled && lines.length > 0 && lines.every(isRemoteTorrentSource)) {
-          appStore.enqueueBatch(lines.map((url) => createBatchItem('torrent', url)))
-        } else {
-          form.value.uris = text.trim()
-        }
+        form.value.uris = text.trim()
       }
     } catch (e) {
       logger.debug('AddTask.readClipboard', e)
@@ -682,23 +652,6 @@ async function localResolveUnresolvedItems() {
   await resolveUnresolvedItems(batch.value, t, getDownloadProxy(preferenceStore.config.proxy))
 }
 
-async function chooseTorrentFile() {
-  await chooseTorrentFileImpl({
-    t,
-    batch,
-    fileItems,
-    selectedBatchIndex,
-    setPendingBatch: (items) => {
-      appStore.pendingBatch = items
-    },
-    showWarning: (msg) => message.warning(msg),
-  })
-}
-
-async function retryTorrent(item: BatchItem) {
-  await retryTorrentInspection(item, t, getDownloadProxy(preferenceStore.config.proxy))
-}
-
 async function chooseDirectory() {
   try {
     const selected = await openDialog({ directory: true, defaultPath: displayedDir.value || undefined })
@@ -725,18 +678,6 @@ function selectUserAgentProfile(profile: UserAgentProfile) {
   userAgentManuallyEdited.value = true
   form.value.userAgent = profile.value
   preferenceStore.recordRecentUserAgentProfile(profile.id)
-}
-
-async function removeBatchItem(item: BatchItem) {
-  if (submitting.value) return
-  try {
-    if (item.browserContext?.requestId) await invoke('cancel_download_request', { id: item.browserContext.requestId })
-  } catch (error) {
-    message.error(getErrorMessage(error))
-    return
-  }
-  appStore.pendingBatch = batch.value.filter((i) => i !== item)
-  selectedBatchIndex.value = Math.min(selectedBatchIndex.value, Math.max(0, fileItems.value.length - 1))
 }
 
 // ── Submit ───────────────────────────────────────────────────────────
@@ -851,11 +792,8 @@ async function handleSubmit() {
       return
     }
 
-    if (
-      !preferenceStore.config.bittorrentEnabled &&
-      (fileItems.value.length > 0 || normalizeUriLines(form.value.uris).some(isMagnetUri))
-    ) {
-      message.error(t('task.bittorrent-disabled'), { closable: true })
+    if (fileItems.value.length > 0 || normalizeUriLines(form.value.uris).some(isUnsupportedP2pUri)) {
+      message.error(t('task.p2p-unsupported'), { closable: true })
       submitting.value = false
       return
     }
@@ -1011,89 +949,6 @@ defineExpose({ dismiss: () => handleClose(), reset, prepared: () => opening })
                   :placeholder="t('task.uri-task-tips') || 'One URL per line'"
                 />
               </NFormItem>
-            </div>
-          </NTabPane>
-
-          <!-- ── Torrent Tab ─────────────────────────────────── -->
-          <NTabPane
-            :name="ADD_TASK_TYPE.TORRENT"
-            :tab="t('task.torrent-task') || 'Torrent'"
-            :disabled="!preferenceStore.config.bittorrentEnabled"
-          >
-            <div v-motion-auto-animate="{ duration: 200, easing: 'ease-out' }" class="tab-pane-content">
-              <!-- Torrent panel: animated batch list + file detail -->
-              <div v-if="fileItems.length > 0" class="torrent-panel">
-                <!-- Batch list with AutoAnimate transitions -->
-                <div v-motion-auto-animate="{ duration: 200, easing: 'ease-out' }" class="batch-list">
-                  <div
-                    v-for="(item, idx) in fileItems"
-                    :key="item.id"
-                    class="batch-item"
-                    :class="{ 'batch-item-selected': idx === selectedBatchIndex }"
-                    @click="selectedBatchIndex = idx"
-                  >
-                    <div class="batch-item-main">
-                      <NEllipsis :style="{ maxWidth: '400px', flex: 1 }">{{ item.displayName }}</NEllipsis>
-                      <NSpace :size="4" align="center" :wrap="false">
-                        <NTag type="info" size="small" :bordered="false">
-                          {{ t('task.torrent-task') }}
-                        </NTag>
-                        <NButton quaternary size="tiny" @click.stop="removeBatchItem(item)">✕</NButton>
-                      </NSpace>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Add more files button -->
-                <NButton size="small" dashed block style="margin-top: 6px" @click="chooseTorrentFile">
-                  <template #icon>
-                    <NIcon><CloudUploadOutline /></NIcon>
-                  </template>
-                  {{ t('task.select-torrent') || 'Select torrent files' }}
-                </NButton>
-
-                <!-- Files read after the panel shows open beneath it instead of pushing it taller at once. -->
-                <div
-                  class="height-collapse"
-                  :class="{
-                    'height-collapse--open': selectedItem?.inspectionState === 'failed' || !!selectedItem?.torrentMeta,
-                  }"
-                >
-                  <div class="height-collapse__inner">
-                    <Transition name="content-fade" mode="out-in">
-                      <div
-                        v-if="selectedItem?.inspectionState === 'failed'"
-                        :key="`${selectedItem.id}-failed`"
-                        class="torrent-inspection-error"
-                      >
-                        <span>{{ selectedItem.error }}</span>
-                        <NButton size="tiny" type="primary" ghost @click="retryTorrent(selectedItem)">
-                          {{ t('app.retry') }}
-                        </NButton>
-                      </div>
-                      <div
-                        v-else-if="selectedItem?.torrentMeta"
-                        :key="selectedItem.id"
-                        class="torrent-inspection-result"
-                      >
-                        <BtFileSelector
-                          v-model:selected-indices="selectedFileIndices"
-                          :files="selectedTorrentFiles"
-                          :max-height="200"
-                        />
-                      </div>
-                    </Transition>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Upload zone: shown when no torrents loaded -->
-              <div v-if="fileItems.length === 0" class="torrent-upload-zone" @click="chooseTorrentFile">
-                <NIcon :size="36" :depth="3"><CloudUploadOutline /></NIcon>
-                <span class="torrent-upload-text">
-                  {{ t('task.select-torrent') || 'Drag torrent here or click to select' }}
-                </span>
-              </div>
             </div>
           </NTabPane>
         </NTabs>

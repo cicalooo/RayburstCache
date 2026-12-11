@@ -354,16 +354,8 @@ export interface ClipboardConfig {
   http: boolean
   /** Detect sftp:// URLs. */
   sftp: boolean
-  /** Detect magnet: URIs. */
-  magnet: boolean
-  /** Detect ed2k:// file links. */
-  ed2k: boolean
-  /** Detect thunder:// (迅雷) links. */
-  thunder: boolean
   /** Ignore HTTP(S) links whose path names a web page rather than a file. */
   httpFilesOnly: boolean
-  /** Detect bare BitTorrent v1 and v2 info hashes. */
-  btHash: boolean
 }
 
 export type BtEncryptionMode = 'preferred' | 'required' | 'disabled'

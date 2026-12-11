@@ -56,11 +56,6 @@
   WriteRegStr SHCTX "Software\${BUNDLEID}\Capabilities" "ApplicationDescription" "Download files and media with Rayburst"
   WriteRegStr SHCTX "Software\${BUNDLEID}\Capabilities" "ApplicationIcon" '"$INSTDIR\${MAINBINARYNAME}.exe",0'
   WriteRegStr SHCTX "Software\RegisteredApplications" "${BUNDLEID}" "Software\${BUNDLEID}\Capabilities"
-  !insertmacro RAYBURST_REGISTER_CANDIDATE torrent .torrent FileAssociations
-  WriteRegStr SHCTX "Software\Classes\.torrent\OpenWithProgids" "${BUNDLEID}.torrent" ""
-  !insertmacro RAYBURST_REGISTER_CANDIDATE magnet magnet URLAssociations
-  !insertmacro RAYBURST_REGISTER_CANDIDATE ed2k ed2k URLAssociations
-  !insertmacro RAYBURST_REGISTER_CANDIDATE thunder thunder URLAssociations
   !insertmacro RAYBURST_REGISTER_CANDIDATE rayburst rayburst URLAssociations
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   ; Register the allowlisted, activation-only native messaging host.

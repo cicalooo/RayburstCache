@@ -154,33 +154,20 @@ describe('filterHotReloadableKeys', () => {
     expect(filterHotReloadableKeys(config)).toEqual(config)
   })
 
-  it('keeps the live BitTorrent endpoint and strips restart-only ports and secrets', () => {
+  it('keeps the temp files directory and strips restart-only ports, secrets and BitTorrent/ED2K keys', () => {
     const config = {
       'rpc-listen-port': '29100',
       'allow-remote-access': 'false',
       'rpc-secret': 'abc',
+      'temp-files-dir': '/mnt/FAST/rayburst/inprogress',
       'listen-port': '29120',
       'bt-external-ip': '203.0.113.7',
-      'bt-external-port': '62000',
       'ed2k-listen-port': '29140',
-      'ed2k-udp-listen-port': '29150',
       'enable-dht': 'true',
-      'enable-peer-exchange': 'true',
-      'bt-enable-lpd': 'true',
-      'bt-encryption': 'enabled',
-      'bt-port-mapping': 'true',
       'bt-max-peers': '128',
     }
     expect(filterHotReloadableKeys(config)).toEqual({
-      'listen-port': '29120',
-      'bt-external-ip': '203.0.113.7',
-      'bt-external-port': '62000',
-      'enable-dht': 'true',
-      'enable-peer-exchange': 'true',
-      'bt-enable-lpd': 'true',
-      'bt-encryption': 'enabled',
-      'bt-port-mapping': 'true',
-      'bt-max-peers': '128',
+      'temp-files-dir': '/mnt/FAST/rayburst/inprogress',
     })
   })
 
@@ -216,13 +203,13 @@ describe('filterHotReloadableKeys', () => {
       'max-concurrent-downloads': '8',
       'allow-remote-access': 'true',
       'rpc-listen-port': '29100',
-      'bt-tracker': 'udp://t.example.org:6969',
+      'all-proxy': 'http://proxy.example:8080',
       'rpc-secret': 'secret',
       'user-agent': 'Rayburst/3.4.1',
     }
     expect(filterHotReloadableKeys(config)).toEqual({
       'max-concurrent-downloads': '8',
-      'bt-tracker': 'udp://t.example.org:6969',
+      'all-proxy': 'http://proxy.example:8080',
       'user-agent': 'Rayburst/3.4.1',
     })
   })

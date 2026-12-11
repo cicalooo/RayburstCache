@@ -19,56 +19,6 @@ pub fn needs_selection(task: &Aria2Task) -> bool {
         })
 }
 
-pub async fn prepare(
-    app: &AppHandle,
-    uris: &[String],
-    options: &mut serde_json::Value,
-) -> Result<(), AppError> {
-    if !uris.iter().any(|uri| {
-        uri.get(..7)
-            .is_some_and(|s| s.eq_ignore_ascii_case("magnet:"))
-    }) {
-        return Ok(());
-    }
-    let prefs = preferences::load(app)?;
-    let options = options
-        .as_object_mut()
-        .ok_or_else(|| AppError::InvalidInput("Download options must be an object".into()))?;
-    let wait = configure(&prefs, options);
-    if wait {
-        let gid = options.entry("gid").or_insert_with(|| {
-            uuid::Uuid::new_v4().simple().to_string()[..16]
-                .to_owned()
-                .into()
-        });
-        let gid = gid
-            .as_str()
-            .ok_or_else(|| AppError::InvalidInput("Invalid task ID".into()))?;
-        app.state::<DatabaseState>()
-            .0
-            .register_bt_selection(gid, prefs.magnet_file_selection_policy)
-            .await?;
-    }
-    Ok(())
-}
-
-fn configure(
-    prefs: &preferences::Preferences,
-    options: &mut serde_json::Map<String, serde_json::Value>,
-) -> bool {
-    let selected = options
-        .get("select-file")
-        .and_then(serde_json::Value::as_str)
-        .is_some_and(|s| !s.is_empty());
-    let wait = !selected
-        && (prefs.magnet_file_selection_policy != MagnetSelectionPolicy::DownloadAll
-            || (prefs.file_category_enabled && !prefs.file_categories.is_empty()));
-    options.insert("pause-metadata".into(), wait.to_string().into());
-    options.insert("check-integrity".into(), "true".into());
-    options.insert("force-save".into(), "true".into());
-    wait
-}
-
 /// Rebuild presentation from durable intent and the current engine snapshot.
 pub async fn decorate(app: &AppHandle, tasks: &mut [Aria2Task]) -> Result<(), AppError> {
     let database = app.state::<DatabaseState>();
@@ -291,32 +241,4 @@ pub async fn resume_all(
             .await?;
     }
     Ok(result)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn native_magnet_policy_covers_all_modes_classification_and_existing_selection() {
-        let mut prefs = preferences::Preferences::default();
-        for (policy, expected) in [
-            (MagnetSelectionPolicy::Prompt, true),
-            (MagnetSelectionPolicy::Manual, true),
-            (MagnetSelectionPolicy::DownloadAll, false),
-        ] {
-            prefs.magnet_file_selection_policy = policy;
-            let mut options = serde_json::Map::new();
-            assert_eq!(configure(&prefs, &mut options), expected);
-            assert_eq!(options["pause-metadata"], expected.to_string());
-            options.insert("select-file".into(), "2".into());
-            assert!(!configure(&prefs, &mut options));
-            assert_eq!(options["select-file"], "2");
-        }
-        prefs.file_category_enabled = true;
-        prefs.file_categories = serde_json::from_value(serde_json::json!([{
-            "label":"Video", "directory":"Video", "directoryMode":"relative", "extensions":["mp4"]
-        }]))
-        .unwrap();
-        assert!(configure(&prefs, &mut serde_json::Map::new()));
-    }
 }

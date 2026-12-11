@@ -8,23 +8,16 @@ const allProtocols: ClipboardConfig = {
   background: false,
   http: true,
   sftp: true,
-  magnet: true,
-  ed2k: true,
-  thunder: true,
-  btHash: true,
   httpFilesOnly: false,
 }
 
 describe('Resource detection contract', () => {
-  it.each([
-    'https://example.com/file.zip',
-    'sftp://example.com/file.iso',
-    'magnet:?xt=urn:btih:abc123',
-    'ed2k://|file|a.iso|123|0123456789abcdef0123456789abcdef|/',
-    'd8988e034cb5de79d319242e3365bf30a7741a6e',
-  ])('accepts supported resource %s', (resource) => {
-    expect(detectResource(resource)).toBe(true)
-  })
+  it.each(['https://example.com/file.zip', 'sftp://example.com/file.iso'])(
+    'accepts supported resource %s',
+    (resource) => {
+      expect(detectResource(resource)).toBe(true)
+    },
+  )
 
   it.each([
     '',
@@ -32,6 +25,11 @@ describe('Resource detection contract', () => {
     '[link](https://example.com)',
     'http://',
     'myapp://open?id=123',
+    // RayburstCache does not download BitTorrent, ED2K or Thunder links.
+    'magnet:?xt=urn:btih:abc123',
+    'ed2k://|file|a.iso|123|0123456789abcdef0123456789abcdef|/',
+    'thunder://QUFodHRwOi8vZXhhbXBsZS5jb20vYS56aXBaWg==',
+    'd8988e034cb5de79d319242e3365bf30a7741a6e',
   ])('rejects non-resource content %s', (content) => {
     expect(detectResource(content)).toBe(false)
   })
@@ -57,8 +55,7 @@ describe('Resource detection contract', () => {
   it('honors the master and per-protocol clipboard switches', () => {
     expect(detectResource('https://example.com/file.zip', { ...allProtocols, enable: false })).toBe(false)
     expect(detectResource('https://example.com/file.zip', { ...allProtocols, http: false })).toBe(false)
-    expect(detectResource('magnet:?xt=urn:btih:abc123', { ...allProtocols, magnet: false })).toBe(false)
-    expect(detectResource('d8988e034cb5de79d319242e3365bf30a7741a6e', { ...allProtocols, btHash: false })).toBe(false)
+    expect(detectResource('sftp://example.com/file.iso', { ...allProtocols, sftp: false })).toBe(false)
   })
 
   it('ignores links to web pages when asked to', () => {
@@ -68,7 +65,7 @@ describe('Resource detection contract', () => {
     expect(detectResource('https://example.com/', files)).toBe(false)
     expect(detectResource('https://example.com/index.php', files)).toBe(false)
     expect(detectResource('https://example.com/a.iso\nhttps://example.com/about', files)).toBe(false)
-    expect(detectResource('magnet:?xt=urn:btih:abc123', files)).toBe(true)
+    expect(detectResource('sftp://example.com/files/', files)).toBe(true)
     expect(detectResource('https://example.com/news/article', allProtocols)).toBe(true)
   })
 

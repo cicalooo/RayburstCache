@@ -16,7 +16,6 @@
 
 pub mod add_window;
 pub mod aria2_events;
-pub mod bt_blocklist;
 pub mod clipboard_watch;
 pub mod config;
 pub mod deep_link;
@@ -198,12 +197,6 @@ async fn spawn_background_services(app: &tauri::AppHandle) {
     if let Some(state) = app.try_state::<speed::SpeedSchedulerState>() {
         *state.0.lock().await = Some(speed::spawn_speed_scheduler(app.clone(), aria2.clone()));
     }
-    if let Some(state) = app.try_state::<bt_blocklist::BtPeerBlocklistServiceState>() {
-        *state.0.lock().await = Some(bt_blocklist::spawn_bt_peer_blocklist_service(
-            app.clone(),
-            aria2.clone(),
-        ));
-    }
     if let Some(state) = app.try_state::<aria2_events::Aria2EventState>() {
         *state.0.lock().await = Some(aria2_events::spawn_aria2_event_listener(app.clone(), aria2));
     }
@@ -237,7 +230,7 @@ async fn spawn_background_services(app: &tauri::AppHandle) {
         }
     }
 
-    log::info!("runtime_services: spawned pump + speed_scheduler + events + bt_peer_blocklist");
+    log::info!("runtime_services: spawned pump + speed_scheduler + events");
 }
 
 /// Stops every service whose lifetime is bound to the engine process.
@@ -251,11 +244,6 @@ pub async fn stop_engine_services(app: &tauri::AppHandle) {
         }
     }
     if let Some(state) = app.try_state::<aria2_events::Aria2EventState>() {
-        if let Some(handle) = state.0.lock().await.take() {
-            handle.stop();
-        }
-    }
-    if let Some(state) = app.try_state::<bt_blocklist::BtPeerBlocklistServiceState>() {
         if let Some(handle) = state.0.lock().await.take() {
             handle.stop();
         }
@@ -477,12 +465,7 @@ mod tests {
     #[test]
     fn non_hot_reloadable_keys_cover_restart_and_startup_only_options() {
         let keys = crate::engine::non_hot_reloadable_keys();
-        for key in [
-            "rpc-listen-port",
-            "rpc-secret",
-            "ed2k-listen-port",
-            "ed2k-udp-listen-port",
-        ] {
+        for key in ["rpc-listen-port", "rpc-secret"] {
             assert!(keys.contains(key), "missing: {key}");
         }
     }
@@ -493,6 +476,7 @@ mod tests {
         assert!(!keys.contains("max-overall-download-limit"));
         assert!(!keys.contains("dir"));
         assert!(!keys.contains("stream-max-connections"));
+        assert!(!keys.contains("temp-files-dir"));
         assert!(!keys.contains("listen-port"));
         assert!(!keys.contains("bt-external-ip"));
         assert!(!keys.contains("bt-external-port"));

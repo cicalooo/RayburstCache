@@ -36,10 +36,6 @@ export interface GeneralForm {
   clipboardBackground: boolean
   clipboardHttp: boolean
   clipboardSftp: boolean
-  clipboardMagnet: boolean
-  clipboardEd2k: boolean
-  clipboardThunder: boolean
-  clipboardBtHash: boolean
   clipboardHttpFilesOnly: boolean
   // Notifications
   taskNotification: boolean
@@ -86,10 +82,6 @@ export function buildGeneralForm(config: AppConfig): GeneralForm {
     clipboardBackground: config.clipboard.background,
     clipboardHttp: config.clipboard.http,
     clipboardSftp: config.clipboard.sftp,
-    clipboardMagnet: config.clipboard.magnet,
-    clipboardEd2k: config.clipboard.ed2k,
-    clipboardThunder: config.clipboard.thunder,
-    clipboardBtHash: config.clipboard.btHash,
     clipboardHttpFilesOnly: config.clipboard.httpFilesOnly,
     taskNotification: config.taskNotification,
     notifyOnStart: config.notifyOnStart,
@@ -100,18 +92,7 @@ export function buildGeneralForm(config: AppConfig): GeneralForm {
 
 /** Folds the flat clipboard fields back into the stored `clipboard` object. */
 export function transformGeneralForStore(form: GeneralForm): Partial<AppConfig> {
-  const {
-    clipboardEnable,
-    clipboardBackground,
-    clipboardHttp,
-    clipboardSftp,
-    clipboardMagnet,
-    clipboardEd2k,
-    clipboardThunder,
-    clipboardBtHash,
-    clipboardHttpFilesOnly,
-    ...rest
-  } = form
+  const { clipboardEnable, clipboardBackground, clipboardHttp, clipboardSftp, clipboardHttpFilesOnly, ...rest } = form
   return {
     ...rest,
     clipboard: {
@@ -119,10 +100,6 @@ export function transformGeneralForStore(form: GeneralForm): Partial<AppConfig> 
       background: clipboardBackground,
       http: clipboardHttp,
       sftp: clipboardSftp,
-      magnet: clipboardMagnet,
-      ed2k: clipboardEd2k,
-      thunder: clipboardThunder,
-      btHash: clipboardBtHash,
       httpFilesOnly: clipboardHttpFilesOnly,
     },
   }

@@ -201,29 +201,31 @@ describe('useAppStore', () => {
       usePreferenceStore().config.extensionDownloadBehavior = 'confirm'
     })
 
-    it('treats remote .torrent URLs as torrent tasks', () => {
+    it('downloads remote .torrent URLs as plain files', () => {
       const store = useAppStore()
       store.handleDeepLinkUrls(['https://example.com/linux.torrent'])
       expect(store.pendingBatch.map((i) => ({ kind: i.kind, source: i.source }))).toEqual([
-        { kind: 'torrent', source: 'https://example.com/linux.torrent' },
+        { kind: 'uri', source: 'https://example.com/linux.torrent' },
       ])
     })
 
-    it('keeps local file:// torrent references as file items', () => {
+    it('ignores local .torrent files', () => {
       const store = useAppStore()
-      store.handleDeepLinkUrls(['file:///Users/test/Downloads/a.torrent'])
-      expect(store.pendingBatch.map((i) => ({ kind: i.kind, source: i.source }))).toEqual([
-        { kind: 'torrent', source: '/Users/test/Downloads/a.torrent' },
+      const result = store.handleDeepLinkUrls([
+        'file:///Users/test/Downloads/a.torrent',
+        'C:\\Users\\test\\Downloads\\b.torrent',
       ])
+      expect(store.pendingBatch).toEqual([])
+      expect(result.ignored).toBe(2)
     })
 
-    it('normalizes Windows file URIs without leaving a leading slash before the drive letter', () => {
+    it('never queues torrent file items, whatever their source', () => {
       const store = useAppStore()
-      store.handleDeepLinkUrls(['file:///C:/Users/test/Downloads/Space%20Name.torrent'])
-
-      expect(store.pendingBatch.map((i) => ({ kind: i.kind, source: i.source }))).toEqual([
-        { kind: 'torrent', source: 'C:/Users/test/Downloads/Space Name.torrent' },
+      const skipped = store.enqueueBatch([
+        { ...store.pendingBatch[0], kind: 'torrent', source: '/tmp/a.torrent', payload: '/tmp/a.torrent' } as never,
       ])
+      expect(skipped).toBe(0)
+      expect(store.pendingBatch).toEqual([])
     })
 
     it('handles magnet links', () => {
@@ -255,7 +257,7 @@ describe('useAppStore', () => {
         'magnet:?xt=urn:btih:hash',
         'file:///local/path.torrent',
       ])
-      expect(store.pendingBatch).toHaveLength(3)
+      expect(store.pendingBatch).toHaveLength(2)
     })
 
     it('treats the private scheme as activation only, even with download parameters', () => {
@@ -338,31 +340,27 @@ describe('useAppStore', () => {
       expect(store.addTaskVisible).toBe(true)
     })
 
-    it('shows AddTask for remote .torrent URLs', async () => {
+    it('auto-submits remote .torrent URLs as plain files', async () => {
       const store = useAppStore()
       const { usePreferenceStore } = await import('@/stores/preference')
       const prefStore = usePreferenceStore()
       prefStore.config.extensionDownloadBehavior = 'show'
+      // A stored upstream preference cannot bring BitTorrent back.
+      Object.assign(prefStore.config, { extensionTorrentAction: 'open', bittorrentEnabled: true })
 
       await store.handleExternalInputs([browserInput('https://example.com/linux.torrent')])
 
-      expect(store.pendingBatch).toHaveLength(1)
-      expect(store.pendingBatch[0].kind).toBe('torrent')
-      expect(store.addTaskVisible).toBe(true)
-      expect(submitManualUrisMock).not.toHaveBeenCalled()
+      expect(store.pendingBatch).toHaveLength(0)
+      expect(submitManualUrisMock).toHaveBeenCalledTimes(1)
       expect(resolveUnresolvedItemsMock).not.toHaveBeenCalled()
       expect(submitBatchItemsMock).not.toHaveBeenCalled()
     })
 
-    it.each([
-      ['the user saves torrent files', { extensionTorrentAction: 'save' as const }],
-      ['BitTorrent is off', { bittorrentEnabled: false }],
-    ])('downloads a .torrent link as a plain file when %s', async (_, prefs) => {
+    it('downloads a .torrent link as a plain file when confirming', async () => {
       const store = useAppStore()
       const { usePreferenceStore } = await import('@/stores/preference')
       const prefStore = usePreferenceStore()
       prefStore.config.extensionDownloadBehavior = 'confirm'
-      Object.assign(prefStore.config, prefs)
 
       await store.handleExternalInputs([browserInput('https://example.com/linux.torrent')])
 
@@ -383,7 +381,7 @@ describe('useAppStore', () => {
       expect(store.addTaskVisible).toBe(false)
     })
 
-    it('handles mixed batch: auto-submits URIs, dialogs torrent', async () => {
+    it('auto-submits a mixed batch, .torrent files included', async () => {
       const store = useAppStore()
       const { usePreferenceStore } = await import('@/stores/preference')
       const prefStore = usePreferenceStore()
@@ -394,10 +392,9 @@ describe('useAppStore', () => {
         browserInput('https://example.com/linux.torrent'),
       ])
 
-      expect(store.pendingBatch).toHaveLength(1)
-      expect(store.pendingBatch[0].kind).toBe('torrent')
-      expect(store.addTaskVisible).toBe(true)
-      expect(submitManualUrisMock).toHaveBeenCalledTimes(1)
+      expect(store.pendingBatch).toHaveLength(0)
+      expect(store.addTaskVisible).toBe(false)
+      expect(submitManualUrisMock).toHaveBeenCalledTimes(2)
     })
 
     it('does not open dialog when all items are auto-submitted', async () => {

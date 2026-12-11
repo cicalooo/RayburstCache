@@ -43,22 +43,20 @@ describe('proxyPolicy', () => {
       }),
     ).toEqual({
       'all-proxy': 'http://127.0.0.1:7890',
-      'bt-proxy': '',
       'no-proxy': 'localhost',
     })
   })
 
-  it('embeds credentials in the BitTorrent proxy URI', () => {
-    expect(
-      buildDownloadProxyOptions({
-        mode: 'manual',
-        server: 'socks5://127.0.0.1:1080',
-        username: 'user',
-        password: 'pass',
-        bypass: '',
-        scope: [PROXY_SCOPES.BITTORRENT],
-      })['bt-proxy'],
-    ).toBe('socks5://user:pass@127.0.0.1:1080')
+  it('never emits a BitTorrent proxy, even for a stored BitTorrent scope', () => {
+    const options = buildDownloadProxyOptions({
+      mode: 'manual',
+      server: 'socks5://127.0.0.1:1080',
+      username: 'user',
+      password: 'pass',
+      bypass: '',
+      scope: [PROXY_SCOPES.BITTORRENT],
+    })
+    expect(Object.keys(options).filter((key) => key.startsWith('bt-'))).toEqual([])
   })
 
   it('clears standard aria2 proxy keys for direct task mode', () => {

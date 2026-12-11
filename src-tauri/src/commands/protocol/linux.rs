@@ -9,7 +9,7 @@ pub const DESKTOP_ID: &str = "Rayburst.desktop";
 /// as an AppImage. A user entry named like the installed one would replace it,
 /// menu item included (rayburst-connect#106).
 const HANDLER_ID: &str = "rayburst-handler.desktop";
-pub const PROTOCOLS: [&str; 5] = [".torrent", "magnet", "ed2k", "thunder", "rayburst"];
+pub const PROTOCOLS: [&str; 1] = ["rayburst"];
 const DEFAULTS: &str = "Default Applications";
 
 fn failure(context: &str, error: impl std::fmt::Display) -> AppError {
@@ -107,10 +107,14 @@ impl Associations {
         .map_err(|error| failure("create desktop entry directory", error))?;
         let keyfile = glib::KeyFile::new();
         for (key, value) in [
-            ("Type", "Application"), ("Name", "Rayburst"), ("Exec", self.command.as_str()),
-            ("Icon", "rayburst"), ("Terminal", "false"), ("NoDisplay", "true"),
+            ("Type", "Application"),
+            ("Name", "Rayburst"),
+            ("Exec", self.command.as_str()),
+            ("Icon", "rayburst"),
+            ("Terminal", "false"),
+            ("NoDisplay", "true"),
             ("X-Rayburst-Managed", "true"),
-            ("MimeType", "application/x-bittorrent;x-scheme-handler/magnet;x-scheme-handler/ed2k;x-scheme-handler/thunder;x-scheme-handler/rayburst;"),
+            ("MimeType", "x-scheme-handler/rayburst;"),
         ] {
             keyfile.set_string("Desktop Entry", key, value);
         }
@@ -165,11 +169,7 @@ impl Associations {
 
     pub fn set_default(&self, protocol: &str) -> Result<(), AppError> {
         validate(protocol)?;
-        let mime = if protocol == ".torrent" {
-            "application/x-bittorrent".to_string()
-        } else {
-            format!("x-scheme-handler/{protocol}")
-        };
+        let mime = format!("x-scheme-handler/{protocol}");
         let before = default_handler(protocol).and_then(|info| info.id());
         let entry = self.entry()?;
         let id = entry
@@ -245,11 +245,7 @@ fn remove_shadowing_entry() {
 }
 
 fn default_handler(protocol: &str) -> Option<AppInfo> {
-    if protocol == ".torrent" {
-        AppInfo::default_for_type("application/x-bittorrent", false)
-    } else {
-        AppInfo::default_for_uri_scheme(protocol)
-    }
+    AppInfo::default_for_uri_scheme(protocol)
 }
 
 fn validate(protocol: &str) -> Result<(), AppError> {
@@ -407,13 +403,7 @@ mod tests {
                 .to_ascii_lowercase()
         ));
         let mimes = PROTOCOLS
-            .map(|protocol| {
-                if protocol == ".torrent" {
-                    "application/x-bittorrent;".to_string()
-                } else {
-                    format!("x-scheme-handler/{protocol};")
-                }
-            })
+            .map(|protocol| format!("x-scheme-handler/{protocol};"))
             .join("");
         let desktop_file = |executable: &str| {
             format!("[Desktop Entry]\nName=Test\nType=Application\nExec={executable} %U\nMimeType={mimes}\n")
@@ -423,7 +413,7 @@ mod tests {
             desktop_file("/usr/bin/false"),
         )
         .unwrap();
-        std::fs::write(&desktop_defaults, "# Keep this comment\n[Default Applications]\nx-scheme-handler/magnet=other.desktop;\nx-scheme-handler/thunder=other.desktop;\n").unwrap();
+        std::fs::write(&desktop_defaults, "# Keep this comment\n[Default Applications]\nx-scheme-handler/rayburst=other.desktop;\nx-scheme-handler/thunder=other.desktop;\n").unwrap();
         // A conflict only matters where Rayburst needs its own handler entry.
         let executable = if matches!(scenario, "portable" | "conflict") {
             let executable = root.join("Rayburst $`'\" test.AppImage");
@@ -439,7 +429,7 @@ mod tests {
         };
         std::fs::write(
             config.join("mimeapps.list"),
-            format!("[Default Applications]\nx-scheme-handler/ed2k={DESKTOP_ID};\n"),
+            format!("[Default Applications]\nx-scheme-handler/rayburst={DESKTOP_ID};\n"),
         )
         .unwrap();
         let shadowing = root.join("data/applications").join(DESKTOP_ID);
@@ -464,12 +454,12 @@ mod tests {
         let associations = Associations::new(&executable).unwrap();
         if scenario == "conflict" {
             let original = std::fs::read(&user_entry).unwrap();
-            assert!(associations.set_default("magnet").is_err());
+            assert!(associations.set_default("rayburst").is_err());
             assert_eq!(std::fs::read(&user_entry).unwrap(), original);
             return;
         }
         if scenario == "invalid-config" {
-            assert!(update_user_defaults("x-scheme-handler/magnet", DESKTOP_ID).is_err());
+            assert!(update_user_defaults("x-scheme-handler/rayburst", DESKTOP_ID).is_err());
             assert_eq!(
                 std::fs::read_to_string(desktop_defaults).unwrap(),
                 "invalid key file"
@@ -487,11 +477,11 @@ mod tests {
                 desktop_file("\"/usr/bin/true\"").replace("%U", "%u"),
             )
             .unwrap();
-            assert!(associations.is_default("ed2k").unwrap());
         }
-        assert!(!associations.is_default("magnet").unwrap());
-        associations.set_default("magnet").unwrap();
-        assert!(associations.is_default("magnet").unwrap());
+        // The desktop-specific defaults name another handler first.
+        assert!(!associations.is_default("rayburst").unwrap());
+        associations.set_default("rayburst").unwrap();
+        assert!(associations.is_default("rayburst").unwrap());
         let overrides = std::fs::read_to_string(&desktop_defaults).unwrap();
         assert!(overrides.contains("# Keep this comment"));
         assert!(overrides.contains("x-scheme-handler/thunder=other.desktop;"));
@@ -504,7 +494,7 @@ mod tests {
             DESKTOP_ID
         })
         .unwrap()
-        .launch_uris(&["magnet:?xt=test"], gio::AppLaunchContext::NONE)
+        .launch_uris(&["rayburst://test"], gio::AppLaunchContext::NONE)
         .unwrap();
         for protocol in PROTOCOLS {
             associations.set_default(protocol).unwrap();
@@ -515,8 +505,8 @@ mod tests {
             let moved = root.join("Moved Rayburst.AppImage");
             std::fs::rename(&executable, &moved).unwrap();
             let relocated = Associations::new(&moved).unwrap();
-            relocated.set_default("magnet").unwrap();
-            assert!(relocated.is_default("magnet").unwrap());
+            relocated.set_default("rayburst").unwrap();
+            assert!(relocated.is_default("rayburst").unwrap());
         }
     }
 }

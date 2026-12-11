@@ -37,7 +37,6 @@ import WindowControls from '@/components/layout/WindowControls.vue'
 import EngineRecoveryDialog from '@/components/layout/EngineRecoveryDialog.vue'
 import AboutPanel from '@/components/about/AboutPanel.vue'
 import ExtensionPanel from '@/components/extension/ExtensionPanel.vue'
-import TorrentDropOverlay from '@/components/task/TorrentDropOverlay.vue'
 import UpdateDialog from '@/components/preference/UpdateDialog.vue'
 import TaskSelectionHost from '@/components/task/TaskSelectionHost.vue'
 import { useTaskStore } from '@/stores/task'
@@ -141,7 +140,6 @@ let unlistenPowerCountdown: (() => void) | null = null
 
 const updateDialogRef = ref<InstanceType<typeof UpdateDialog> | null>(null)
 
-let unlistenDragDrop: (() => void) | null = null
 let unlistenMenuEvent: (() => void) | null = null
 let unlistenCloseRequested: (() => void) | null = null
 let unlistenDeepLink: (() => void) | null = null
@@ -667,7 +665,6 @@ onMounted(async () => {
   // Engine-init feedback, navigation guards, IPC listeners, and crash recovery
   // are encapsulated in the useAppEvents composable.
   const listeners = await setupListeners()
-  unlistenDragDrop = listeners.unlistenDragDrop
   unlistenMenuEvent = listeners.unlistenMenuEvent
   unlistenTrayMenu = listeners.unlistenTrayMenu
   unlistenDeepLink = listeners.unlistenDeepLink
@@ -760,7 +757,6 @@ onUnmounted(() => {
   unlistenTaskMonitor.forEach((fn) => fn())
   unlistenTaskMonitor = []
   if (unlistenFocusRecheck) unlistenFocusRecheck()
-  if (unlistenDragDrop) unlistenDragDrop()
   if (unlistenMenuEvent) unlistenMenuEvent()
   if (unlistenCloseRequested) unlistenCloseRequested()
   if (unlistenDeepLink) unlistenDeepLink()
@@ -930,7 +926,6 @@ onUnmounted(() => {
         style="margin-top: 12px"
       />
     </NModal>
-    <TorrentDropOverlay />
   </div>
 </template>
 

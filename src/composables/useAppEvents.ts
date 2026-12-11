@@ -8,7 +8,6 @@
 import { useTaskSelectionStore } from '@/stores/taskSelection'
 import { listen } from '@tauri-apps/api/event'
 import { updateTaskFileStates, type TaskFileState } from '@/composables/useTaskFileMissing'
-import { listenForTorrentDrops } from '@/composables/useTorrentDrop'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -94,7 +93,6 @@ interface AppEventsDeps {
 
 interface AppEventsReturn {
   setupListeners: () => Promise<{
-    unlistenDragDrop: (() => void) | null
     unlistenMenuEvent: (() => void) | null
     unlistenTrayMenu: (() => void) | null
     unlistenDeepLink: (() => void) | null
@@ -376,13 +374,6 @@ export function useAppEvents(deps: AppEventsDeps): AppEventsReturn {
     }
   }
 
-  // ─── Drag & drop .torrent files ──────────────────────────────────
-  async function setupDragDropListener() {
-    return registerCleanup(
-      await listenForTorrentDrops({ enqueue: (items) => appStore.enqueueBatch(items), warn: message.warning, t }),
-    )
-  }
-
   // ─── Deep-link and single-instance listeners ─────────────────────
 
   /**
@@ -603,7 +594,6 @@ export function useAppEvents(deps: AppEventsDeps): AppEventsReturn {
     setupNavGuard()
 
     const { unlistenDeepLink, unlistenExternalInput, unlistenSingleInstance } = await setupExternalInputListeners()
-    const unlistenDragDrop = await setupDragDropListener()
     const unlistenMenuEvent = await setupMenuListener()
     const unlistenTrayMenu = await setupTrayListener()
 
@@ -648,7 +638,6 @@ export function useAppEvents(deps: AppEventsDeps): AppEventsReturn {
     }
 
     return {
-      unlistenDragDrop,
       unlistenMenuEvent,
       unlistenTrayMenu,
       unlistenDeepLink,

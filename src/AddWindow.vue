@@ -23,14 +23,12 @@ import { emit, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import AddTask from '@/components/task/AddTask.vue'
 import WindowControls from '@/components/layout/WindowControls.vue'
-import TorrentDropOverlay from '@/components/task/TorrentDropOverlay.vue'
 import { useAppStore } from '@/stores/app'
 import { usePreferenceStore } from '@/stores/preference'
 import { useWindowScale } from '@/composables/useWindowScale'
 import { useAppMessage } from '@/composables/useAppMessage'
 import { useEscapeKey } from '@/composables/useEscapeKey'
 import { usePlatform } from '@/composables/usePlatform'
-import { listenForTorrentDrops } from '@/composables/useTorrentDrop'
 import { afterReveal, nextFrame, reducedMotion } from '@/composables/useWindowReveal'
 import { logger } from '@shared/logger'
 import { getErrorMessage } from '@shared/utils/errorMessage'
@@ -447,7 +445,6 @@ onMounted(async () => {
   })
   unlisteners.push(
     await view.listen<AddWindowInputs>('add-window:inputs', ({ payload }) => void receive(payload)),
-    await listenForTorrentDrops({ enqueue: (items) => appStore.enqueueBatch(items), warn: message.warning, t }),
     await view.onCloseRequested((event) => {
       event.preventDefault()
       void addTask.value?.dismiss()
@@ -484,7 +481,6 @@ onBeforeUnmount(() => {
         @close="close"
         @submitted="emit('add-window:submitted').catch(() => undefined)"
       />
-      <TorrentDropOverlay />
     </div>
   </div>
 </template>
