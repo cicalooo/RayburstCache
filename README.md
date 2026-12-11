@@ -1,276 +1,157 @@
-<div align="center">
-  <img src="docs/brand/banner.png" alt="Rayburst — Redefining the open-source download manager" width="800" />
+# RayburstCache
 
-[![GitHub release](https://img.shields.io/github/v/release/AnInsomniacy/rayburst.svg)](https://github.com/AnInsomniacy/rayburst/releases)
-![Build](https://img.shields.io/github/actions/workflow/status/AnInsomniacy/rayburst/ci.yml?branch=main&label=Build)
-![Total Downloads](https://img.shields.io/github/downloads/AnInsomniacy/rayburst/total.svg)
-<br>
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue.svg)
-
-[![Website](https://img.shields.io/badge/Website-946ECE?style=for-the-badge&logo=safari&logoColor=white)](https://rayburst.pages.dev/)
-[![Extension](https://img.shields.io/badge/Extension-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/AnInsomniacy/rayburst-connect)
-
-</div>
-
-> [!IMPORTANT]
-> **Motrix Next is now Rayburst.** We recommend uninstalling the previous desktop app before installing Rayburst. Settings, tasks and history are not imported; keep your downloaded files. In-app updates may leave both apps installed or retain old shortcuts. Visit the [website](https://rayburst.pages.dev).
-
----
-
-<div align="center">
-  <table><tr>
-    <td><img src="docs/media/screenshot-light.png" alt="Light Mode" width="400" /></td>
-    <td><img src="docs/media/screenshot-dark.png" alt="Dark Mode" width="400" /></td>
-  </tr><tr>
-    <td align="center"><sub>Light Mode</sub></td>
-    <td align="center"><sub>Dark Mode</sub></td>
-  </tr></table>
-</div>
+RayburstCache is a Linux download manager built from [Rayburst](https://github.com/AnInsomniacy/rayburst) by AnInsomniacy. It adds an IDM-style download cache: unfinished downloads are written to a fast drive and moved to their save folder only once complete. It downloads HTTP, HTTPS and SFTP files and HLS/DASH streams, from the [Rayburst Connect](https://github.com/AnInsomniacy/rayburst-connect) browser extension or added in the app. BitTorrent and ED2K are removed.
 
 > [!NOTE]
-> Rayburst uses [Aria2 Next](https://github.com/AnInsomniacy/aria2-next) as its download engine, a maintained aria2 fork that preserves the original interfaces while fixing long-standing issues, moving to CMake, adding native ED2K and HLS/DASH support, and updating modern dependencies.
+> This is a personal fork, not a Rayburst release. Report problems with it here, not upstream. It is built and tested on Arch Linux only.
 
-## Design & Motion
+## How it differs from Rayburst
 
-Every transition and micro-interaction has been carefully tuned to follow [Material Design 3](https://m3.material.io/styles/motion/overview) motion guidelines:
+- **Download cache:** unfinished files stay on a fast drive and are moved into place on completion. See [How the cache works](#how-the-cache-works).
+- **No BitTorrent or ED2K:** the engine is built without libtorrent and ED2K. The app has no torrent tab, no magnet, ED2K or Thunder handlers and no BitTorrent settings. Magnet and ED2K links are refused with a message.
+- **Engine in the repository:** [aria2-next](https://github.com/AnInsomniacy/aria2-next) is vendored in `engine/` (git subtree) and built from source by `scripts/build-engine.sh`. No engine binaries are committed.
+- **Its own identity:** the product name is RayburstCache, the binary is `rayburstcache` and the app ID is `dev.cicalooo.rayburstcache`. It installs to `/usr/lib/RayburstCache` and keeps its settings in `~/.local/share/dev.cicalooo.rayburstcache`, apart from an installed Rayburst.
+- **No self-update:** the in-app updater is turned off. To update, pull this branch and rebuild.
 
-- **Asymmetric timing** — enter animations are slightly longer than exits, giving new content time to land while dismissed content leaves quickly
-- **Emphasized easing curves** — decelerate on enter (`cubic-bezier(0.2, 0, 0, 1)`), accelerate on exit (`cubic-bezier(0.3, 0, 0.8, 0.15)`), replacing generic `ease` curves throughout the codebase
-- **Spring-based modals** — dialogs use physically-modeled spring animations for a natural, responsive feel
-- **Consistent motion tokens** — all durations and curves are defined as CSS custom properties, ensuring a unified rhythm across 12+ components
+Everything else is Rayburst's: HLS/DASH track selection and MP4/MKV output, browser-extension hand-off, speed limits and schedules, history, tray and lightweight mode, 27 languages.
 
-## Features
+## How the cache works
 
-- **Multi-protocol downloads** — HTTP, HTTPS, SFTP, ED2K, BitTorrent, Magnet, and `.torrent` tasks
-- **HLS and DASH** — Native track selection, subtitles, live recording, resumable media downloads and MP4/MKV output. See [media downloads](docs/MEDIA.md).
-- **BitTorrent** — Selective file download, DHT, peer exchange, encryption controls, metadata caching, GeoIP peer flags, and tracker probing
-- **Browser extension integration** — Embedded Extension API with independent authentication, download confirmation, smart auto-submit, filename hints, referer/cookie forwarding, and real-time controls ([Rayburst Connect](https://github.com/AnInsomniacy/rayburst-connect))
-- **Safe filename handling** — Content-Disposition, RFC 2047, non-UTF-8, percent-encoded, and extensionless URL resolution with path traversal sanitization
-- **Download organization** — Favorite and recent folders, optional file-type categorization, stale-record cleanup, and completed history backed by SQLite
-- **Concurrent downloads** — Independent limits for active tasks, stream connections, and BitTorrent peers
-- **Speed control** — Global and per-task upload/download limits with day-of-week and time-of-day scheduling
-- **System integration** — Tray operation, optional tray speed display, macOS Dock badge/progress, protocol handlers for `magnet://`, `ed2k://`, `thunder://`, and `rayburst://`
-- **Lightweight mode** — Destroys every WebView, the floating orb included, on minimize-to-tray while Rust keeps the engine, task monitor, notifications, history, and extension routing alive
-- **Notifications and power options** — Native task start/complete/failure notifications, keep-awake during downloads, and optional shutdown after completion
-- **Network controls** — Scoped proxy support for downloads, app updates, and tracker updates, plus system proxy detection
-- **Auto-update channels** — Stable, Beta, and Latest Across Channels policies with separate download and install phases
-- **Diagnostics** — Structured logs, exportable diagnostic ZIPs, database integrity checks and Linux GPU rendering fallback
-- **Personalization** — Light/dark/system theme, 10 color schemes, 27 languages, and first-launch system language detection
-- **Native desktop app** — Tauri 2 with a Rust backend
+1. **Setting.** Preferences → Advanced → Temporary Files Directory sets the cache. The Linux default is `/mnt/FAST/rayburst/inprogress`. The app passes it to the engine as `--temp-files-dir`. Before every engine start it creates the directory and checks that it can write there. If it can't, downloads are written straight to their save folder and the app reports the error. Preferences refuses to save a directory that can't be used. Leave the field empty to turn the cache off.
+2. **While downloading.** An HTTP, HTTPS or SFTP file is written to `<cache>/<hash of its save folder>/<name>`, with one directory per save folder so that equal names don't collide. HLS/DASH segments and remuxing use `<cache>/.rayburst-media/`. The task list shows the final path throughout.
+3. **On completion.** The engine moves the file to its save folder:
+   - If the cache and the save folder are on the same filesystem, the file is renamed.
+   - Otherwise it is copied to a hidden `.name.aria2-moving` beside its destination, then renamed. Programs watching the save folder never see a half-copied file under its real name.
 
-## Installation
+   The empty staging directory is removed afterwards. The download counts as complete only once the file is in place.
 
-Download the latest release from [GitHub Releases](https://github.com/AnInsomniacy/rayburst/releases).
+4. **Pause, resume, restart and Retry** continue from the cached partial file.
+   - Each download stays in the cache it started in, so changing the setting does not strand downloads already under way.
+   - A download that began before a cache was set finishes in place.
+5. **Cancelling or deleting** an unfinished download removes its partial file and its staging directory.
 
-### macOS
+## Build
 
-Download the `.dmg` installer from [Releases](https://github.com/AnInsomniacy/rayburst/releases):
-
-| Architecture  | File                         |
-| ------------- | ---------------------------- |
-| Apple Silicon | `Rayburst_x.x.x_aarch64.dmg` |
-| Intel         | `Rayburst_x.x.x_x64.dmg`     |
-
-Rayburst requires macOS 11 or later with an up-to-date Safari (16.2 or later). The `.app.tar.gz` macOS artifacts are published for the Tauri updater.
-
-> [!TIP]
-> If macOS says the app is **"damaged and can't be opened"**, see the [FAQ below](#faq).
-
-### Windows
-
-Download the installer from [Releases](https://github.com/AnInsomniacy/rayburst/releases):
-
-| Architecture   | File                             |
-| -------------- | -------------------------------- |
-| x64 (most PCs) | `Rayburst_x.x.x_x64-setup.exe`   |
-| ARM64          | `Rayburst_x.x.x_arm64-setup.exe` |
-
-Run the installer — it takes about 10 seconds, no reboot required.
-
-### Linux
-
-Download directly from [Releases](https://github.com/AnInsomniacy/rayburst/releases):
-
-**Debian / Ubuntu:**
+On Arch Linux, install the toolchain and libraries:
 
 ```bash
-sudo dpkg -i Rayburst_x.x.x_amd64.deb
+sudo pacman -S --needed base-devel cmake ninja pkgconf rustup nodejs pnpm \
+  curl openssl sqlite ffmpeg expat zlib webkit2gtk-4.1 gtk3 libayatana-appindicator
+rustup default stable
 ```
 
-**Fedora / RHEL:**
+Then build the engine and the app:
 
 ```bash
-sudo rpm -i Rayburst-x.x.x-1.x86_64.rpm
-```
-
-**Other distributions** — use the `.AppImage`:
-
-```bash
-chmod +x Rayburst_x.x.x_amd64.AppImage
-./Rayburst_x.x.x_amd64.AppImage
-```
-
-All formats are available for both x64 and ARM64. If the window is blank, partly drawn or does not appear, see [Linux display problems](docs/LINUX.md).
-
-**Flatpak (FlatPark, x64):**
-
-[FlatPark](https://flatpark.org/apps/dev.aninsomniacy.rayburst/) provides a developer-approved, community-maintained Flatpak package.
-
-```bash
-flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpark.flatpakrepo
-flatpak install flatpark dev.aninsomniacy.rayburst
-```
-
-Update with `flatpak update dev.aninsomniacy.rayburst`; the in-app updater cannot update this package. Start Rayburst manually before connecting Rayburst Connect; the package does not register the browser's native-messaging host. See the [package page](https://flatpark.org/apps/dev.aninsomniacy.rayburst/) for sandbox permissions and packaging support.
-
-## FAQ
-
-<details>
-<summary><strong>macOS says the app is "damaged and can't be opened"</strong></summary>
-
-<br>
-
-This app is not code-signed. Open Terminal and run:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Rayburst.app
-```
-
-This removes only Gatekeeper's quarantine attribute. Run it again after each upgrade.
-
-</details>
-
-<details>
-<summary><strong>Why is there no portable version?</strong></summary>
-
-<br>
-
-Rayburst relies on [Aria2 Next](https://github.com/AnInsomniacy/aria2-next) as its download engine and launches it through a bundled `aria2-next` sidecar process at runtime. The sidecar binaries are built and released from the aria2-next repository for all 6 supported desktop targets. This architecture means:
-
-- The **Aria2 Next sidecar binary must exist alongside the main executable** — it cannot be embedded into a single `.exe`.
-- **Deep links** (`magnet://`, `ed2k://`, `thunder://`) and **file associations** (`.torrent`) require Windows registry entries that only an installer can configure.
-- The **auto-updater** needs a known installation path to replace files in place.
-
-These are fundamental constraints of the Tauri sidecar model and the Windows operating system, not limitations we can work around. Notable Tauri projects like [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) (80k+ stars) previously shipped portable builds but [discontinued them](https://clash-verge.com/) due to the same set of issues.
-
-We provide **NSIS installers** for Windows — with the bundled download engine.
-
-</details>
-
-## Code Signing
-
-macOS builds use ad-hoc signing and are not notarized. Windows Authenticode signing is optional through the [SignPath workflow](.github/workflows/sign-windows-release.yml). Unsigned installers may trigger browser or system warnings.
-
-The app is fully open-source and every release binary is built automatically by [GitHub Actions CI](https://github.com/AnInsomniacy/rayburst/actions). For added peace of mind, you can always [build from source](#development).
-
-Release `.sig` files are Tauri updater signatures, not GPG signatures. They can be verified with minisign using the two-line public key format required by minisign. Decode `plugins.updater.pubkey` from [tauri.conf.json](src-tauri/tauri.conf.json) from base64 and save it as `rayburst.pub`, then replace `Rayburst_x.x.x_<file>` with the release file you downloaded:
-
-```bash
-python3 -c 'import base64,sys; sys.stdout.write(base64.b64decode(sys.stdin.read()).decode())' \
-  < Rayburst_x.x.x_<file>.sig \
-  > Rayburst_x.x.x_<file>.minisig
-
-minisign -V \
-  -m Rayburst_x.x.x_<file> \
-  -x Rayburst_x.x.x_<file>.minisig \
-  -p rayburst.pub
-```
-
-Expected result:
-
-```text
-Signature and comment signature verified
-```
-
-If the artifact was changed:
-
-```text
-Signature verification failed
-```
-
-> [!NOTE]
-> See our [Code Signing Policy](docs/CODE_SIGNING.md) and [Privacy Policy](docs/PRIVACY.md).
-
-## Development
-
-### Prerequisites
-
-- [Rust](https://rustup.rs/) (latest stable)
-- [Node.js](https://nodejs.org/) >= 22
-- [pnpm](https://pnpm.io/) 11.x, managed by the `packageManager` field in `package.json`
-
-### Setup
-
-```bash
-# Clone the repository
-git clone https://github.com/AnInsomniacy/rayburst.git
-cd rayburst
-
-# Install frontend dependencies
+git clone -b cache https://github.com/cicalooo/RayburstCache.git
+cd RayburstCache
 pnpm install
+scripts/build-engine.sh        # engine/ → src-tauri/binaries/aria2-next-<target>
+pnpm tauri build --bundles rpm
+```
 
-# Start development server (launches Tauri + Vite)
+`scripts/build-engine.sh`:
+
+- builds GPAC statically, once, and links the system curl, OpenSSL, SQLite, FFmpeg, Expat and zlib;
+- builds the engine in Release mode and strips it;
+- names the Arch packages for anything missing;
+- with `--test`, also runs the engine's unit tests; `--clean` rebuilds from scratch.
+
+The engine links the system FFmpeg, so rebuild it after an FFmpeg soname bump.
+
+## Install
+
+```bash
+packaging/install.sh                          # newest RPM from src-tauri/target/release/bundle/rpm
+packaging/install.sh --bundle FILE.rpm --cache /path/to/cache
+```
+
+The install script:
+
+- checks that the runtime libraries are present (`webkit2gtk-4.1 gtk3 libayatana-appindicator ffmpeg`) and stops with the `pacman` command if they are not;
+- unpacks the bundle into `/usr/lib/RayburstCache`;
+- links `/usr/bin/rayburstcache` and installs the desktop entry and icons;
+- creates the cache directory.
+
+It asks for `sudo`. An installed Rayburst in `/usr/lib/Rayburst` is left alone. `packaging/check-runtime.sh` runs the library check on its own.
+
+To remove the app, run `packaging/uninstall.sh`. It refuses while RayburstCache is running, and it keeps your settings and the cache.
+
+### Alongside Rayburst
+
+RayburstCache and Rayburst can both be installed, but they share some things:
+
+- **Engine RPC port 29100:** whichever app starts second moves to a free port on its own.
+- **Extension API port 29110:** this port does not move. If Rayburst holds it, set another port in Preferences → Advanced → Extension API Port.
+- **Browser connection:** both apps register the same native-messaging host (`dev.aninsomniacy.rayburst.browser`), because Rayburst Connect looks for that name. The app started last receives the extension's downloads.
+
+Run one of them at a time.
+
+## Develop and test
+
+```bash
+scripts/build-engine.sh        # the dev app needs the engine sidecar too
 pnpm tauri dev
 
-# Build for production
-pnpm tauri build
+pnpm test                      # frontend unit tests (Vitest)
+pnpm lint && npx vue-tsc --noEmit
+(cd src-tauri && cargo clippy --all-targets && cargo test)
+scripts/build-engine.sh --test # engine unit tests
+(cd engine && python3 tools/transfer_validation/http/cache.py \
+   --engine ../src-tauri/binaries/aria2-next-x86_64-unknown-linux-gnu)
 ```
 
-### Project Structure
+`http/cache.py` checks the cache end to end against a loopback server: staging and publishing, pause and resume, engine restart, cancel, a changed cache, a download begun without a cache, and resume-record cleanup.
 
-```
-rayburst/
-├── src/                        # Frontend (Vue 3 + TypeScript)
-│   ├── api/                    # aria2-compatible JSON-RPC client
-│   ├── components/             # Vue components
-│   │   ├── about/              #   About panel
-│   │   ├── common/             #   Shared UI primitives
-│   │   ├── layout/             #   Sidebar, speedometer, navigation
-│   │   ├── preference/         #   Settings pages, update dialog
-│   │   └── task/               #   Task list, detail, add task
-│   ├── composables/            # Reusable composition functions
-│   ├── router/                 # Vue Router configuration
-│   ├── shared/                 # Shared utilities & config
-│   │   ├── locales/            #   27 language packs
-│   │   ├── utils/              #   Pure utility functions (with tests)
-│   │   ├── types.ts            #   TypeScript interfaces
-│   │   ├── constants.ts        #   App constants & defaults
-│   │   └── configKeys.ts       #   Persisted config key registry
-│   ├── stores/                 # Pinia state management (with tests)
-│   ├── styles/                 # Global CSS custom properties
-│   └── views/                  # Page-level route views
-├── src-tauri/                  # Backend (Rust + Tauri 2)
-│   ├── src/
-│   │   ├── aria2/              #   Native Rust aria2 JSON-RPC client
-│   │   ├── commands/           #   Tauri invoke handlers (config, engine, fs, etc.)
-│   │   ├── database/           #   SQLite owner: history, credentials, receipts
-│   │   ├── engine/             #   Aria2 Next sidecar lifecycle, runtime config, state, cleanup
-│   │   ├── services/           #   Runtime services (stat, speed, monitor, HTTP API, deep links)
-│   │   ├── error.rs            #   AppError enum
-│   │   ├── menu.rs             #   Native menu builder
-│   │   ├── tray.rs             #   System tray setup
-│   │   ├── upnp.rs             #   UPnP/IGD port mapping
-│   │   ├── webkit.rs           #   Linux WebKitGTK rendering setup
-│   │   └── lib.rs              #   Tauri builder & plugin registration
-│   ├── native-messaging/       #   Browser Native Messaging launcher
-│   └── binaries/               #   Aria2 Next sidecar binaries (6 platforms)
-├── scripts/                    # bump-version.sh, release.sh
-├── .github/workflows/          # CI (ci.yml) + Release (release.yml)
-└── website/                    # Website (Vue 3, TypeScript, Vite, GSAP)
+## Syncing with upstream
+
+The `cache` branch started at Rayburst `v4.1.3`. The engine is aria2-next `v3.1.4`, squashed into `engine/`. The remotes are set up as follows; never push to either upstream:
+
+```bash
+git remote add upstream https://github.com/AnInsomniacy/rayburst.git
+git remote add engine-upstream https://github.com/AnInsomniacy/aria2-next.git
+git config remote.engine-upstream.tagOpt --no-tags   # engine tags collide with the app's v3.x tags
 ```
 
-## Contributing
+To take a new Rayburst release:
 
-PRs and issues are welcome! Please read the [Contributing Guide](docs/CONTRIBUTING.md) and [Code of Conduct](docs/CODE_OF_CONDUCT.md) before getting started.
+```bash
+git fetch upstream --tags
+git merge v4.1.4               # the release tag
+```
 
-## Sponsor
+Conflicts are most likely in the files that this fork changed for BitTorrent/ED2K removal, branding and the cache setting. Keep those changes. Run the tests and rebuild.
 
-Built in the hours I should've been writing my thesis — I'm a PhD student surviving on instant noodles 🍜
+To take a new aria2-next release:
 
-macOS builds are ad-hoc signed and not notarized. Windows signing is handled separately through SignPath.
+```bash
+git subtree pull --prefix=engine engine-upstream v3.1.5 --squash
+scripts/build-engine.sh --test
+(cd engine && python3 tools/transfer_validation/http/cache.py --engine ../src-tauri/binaries/aria2-next-x86_64-unknown-linux-gnu)
+```
 
-[Buy me a coffee ☕](https://github.com/AnInsomniacy/AnInsomniacy/blob/main/SPONSOR.md) — maybe one day I can afford those certificates, so antivirus software stops treating my app like a criminal 🥲
+Keep the cache code (`engine/src/http/HttpTask.*`, `engine/src/disk/File.*`, `engine/src/state/StateStore.*`, `engine/src/media/`) and the BitTorrent/ED2K removal when resolving conflicts. If the option list changed, regenerate the docs as `engine/AGENTS.md` describes:
 
-## License
+```bash
+python3 engine/docs/make_options_doc.py engine/build/rayburstcache/bin/aria2-next > engine/docs/options.md
+python3 engine/docs/completion/make_bash_completion.py engine/build/rayburstcache/bin/aria2-next > engine/docs/completion/aria2-next
+```
 
-[MIT](https://opensource.org/licenses/MIT) — Copyright (c) 2025-present AnInsomniacy
+## Project layout
+
+```
+src/            Frontend (Vue 3, TypeScript, Pinia, Naive UI)
+src-tauri/      Backend (Rust, Tauri 2); src/temp_cache.rs checks the cache
+engine/         aria2-next, vendored by git subtree (C++20, CMake)
+scripts/        build-engine.sh and upstream's release helpers
+packaging/      install.sh, uninstall.sh, check-runtime.sh (Arch Linux)
+docs/           Upstream documentation (media downloads, Linux display problems)
+```
+
+Planned work is in [ROADMAP.md](ROADMAP.md).
+
+## Credits and license
+
+RayburstCache is a fork of [Rayburst](https://github.com/AnInsomniacy/rayburst) by AnInsomniacy, used under the [MIT License](LICENSE). The download engine is [aria2-next](https://github.com/AnInsomniacy/aria2-next), also by AnInsomniacy, a fork of [aria2](https://github.com/aria2/aria2) licensed under the GNU GPL version 2 ([engine/COPYING](engine/COPYING)). It runs as a separate program next to the app. The browser extension is [Rayburst Connect](https://github.com/AnInsomniacy/rayburst-connect).
+
+Changes in this fork are © cicalooo, under the same licenses as the code they change.
