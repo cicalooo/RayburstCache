@@ -23,6 +23,10 @@ src-tauri/gen
 src-tauri/generated-icons/
 src-tauri/generated-binaries/*
 !src-tauri/generated-binaries/README.md
+# The engine sidecar is built on each machine by scripts/build-engine.sh:
+# it links the system FFmpeg, and upstream's prebuilt binaries have no
+# download cache (and still carry BitTorrent/ED2K).
+src-tauri/binaries/aria2-next-*
 
 # TypeScript build info
 *.tsbuildinfo
