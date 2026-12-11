@@ -339,10 +339,6 @@ impl TaskService {
             .await
     }
 
-    pub async fn get_bt_session_status(&self) -> Result<Aria2BtSessionStatus, AppError> {
-        self.call("getBtSessionStatus", vec![]).await
-    }
-
     pub async fn get_bt_trackers(&self, gid: &str) -> Result<Vec<Aria2BtTracker>, AppError> {
         self.call("getBtTrackers", vec![gid.into()]).await
     }

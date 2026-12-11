@@ -289,62 +289,6 @@ pub struct Aria2GlobalStat {
     pub num_stopped_total: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Aria2BtSessionStatus {
-    pub listen_port: String,
-    pub announce_port: String,
-    pub external_ip: String,
-    pub mapped_tcp_port: String,
-    pub mapped_udp_port: String,
-    pub dht_nodes: String,
-    pub dht_replacement_nodes: String,
-    pub dht_active_requests: String,
-    pub dropped_alerts: String,
-    pub peer_sockets: String,
-    pub established_peers: String,
-    pub handshaking_peers: String,
-    pub half_open_peers: String,
-    pub tcp_peers: String,
-    pub utp_peers: String,
-    pub queued_tracker_announces: String,
-    pub connection_attempts: String,
-    pub connection_timeouts: String,
-    pub payload_downloaded: String,
-    pub payload_uploaded: String,
-    pub tracker_downloaded: String,
-    pub tracker_uploaded: String,
-    #[serde(default)]
-    pub ip_overhead_downloaded: String,
-    #[serde(default)]
-    pub ip_overhead_uploaded: String,
-    #[serde(default)]
-    pub dht_downloaded: String,
-    #[serde(default)]
-    pub dht_uploaded: String,
-    #[serde(default)]
-    pub disk_blocks_in_use: String,
-    #[serde(default)]
-    pub queued_disk_jobs: String,
-    #[serde(default)]
-    pub average_disk_job_time: String,
-    #[serde(default)]
-    pub disk_request_latency: String,
-    #[serde(default)]
-    pub disk_read_waiting_peers: String,
-    #[serde(default)]
-    pub disk_write_waiting_peers: String,
-    #[serde(default)]
-    pub last_performance_warning: Option<String>,
-    #[serde(default)]
-    pub performance_warnings: std::collections::HashMap<String, String>,
-    pub dht_state_healthy: String,
-    #[serde(default)]
-    pub listen_endpoints: Vec<String>,
-    #[serde(default)]
-    pub port_mapping_error: Option<String>,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Aria2BtTrackerConfig {
     pub url: String,
@@ -643,35 +587,6 @@ mod tests {
 
     #[test]
     fn deserialize_native_bt_runtime_contract() {
-        let status: Aria2BtSessionStatus = serde_json::from_value(serde_json::json!({
-            "listenPort": "29120",
-            "announcePort": "29120",
-            "externalIp": "203.0.113.7",
-            "mappedTcpPort": "29120",
-            "mappedUdpPort": "29120",
-            "dhtNodes": "128",
-            "dhtReplacementNodes": "8",
-            "dhtActiveRequests": "2",
-            "droppedAlerts": "0",
-            "peerSockets": "12",
-            "establishedPeers": "10",
-            "handshakingPeers": "2",
-            "halfOpenPeers": "2",
-            "tcpPeers": "8",
-            "utpPeers": "4",
-            "queuedTrackerAnnounces": "1",
-            "connectionAttempts": "30",
-            "connectionTimeouts": "3",
-            "payloadDownloaded": "4096",
-            "payloadUploaded": "1024",
-            "trackerDownloaded": "512",
-            "trackerUploaded": "256",
-            "dhtStateHealthy": "true",
-            "listenEndpoints": ["0.0.0.0:29120"]
-        }))
-        .expect("deserialize BT session status");
-        assert_eq!(status.dht_state_healthy, "true");
-
         let tracker: Aria2BtTracker = serde_json::from_value(serde_json::json!({
             "url": "udp://tracker.example:6969/announce",
             "source": "global",

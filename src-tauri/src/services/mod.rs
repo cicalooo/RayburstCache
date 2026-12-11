@@ -154,23 +154,6 @@ pub async fn on_engine_ready(app: &tauri::AppHandle) -> Result<(), AppError> {
         log::info!("runtime_services: no global options to sync");
     }
 
-    if let Some(aria2) = app.try_state::<TaskServiceState>() {
-        match aria2.0.get_bt_session_status().await {
-            Ok(status) => log::info!(
-                "runtime_services: bt_session listen_port={} endpoints={} mapped_tcp={} mapped_udp={} dht_nodes={} dht_state_healthy={}",
-                status.listen_port,
-                status.listen_endpoints.len(),
-                status.mapped_tcp_port,
-                status.mapped_udp_port,
-                status.dht_nodes,
-                status.dht_state_healthy
-            ),
-            Err(error) => {
-                log::warn!("runtime_services: BT session diagnostics unavailable: {error}")
-            }
-        }
-    }
-
     // 5–6. Stop old services, spawn fresh ones.
     // On first start the handles are None; on restart they hold the old handles.
     spawn_background_services(app).await;
