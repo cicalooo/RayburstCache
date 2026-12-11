@@ -39,6 +39,7 @@ export function buildAdvancedSystemConfig(form: AdvancedForm): Record<string, st
     'rpc-listen-port': String(form.rpcListenPort),
     'allow-remote-access': String(form.allowRemoteAccess),
     'rpc-secret': form.rpcSecret,
+    'temp-files-dir': form.tempFilesDir.trim(),
   }
 }
 

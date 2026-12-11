@@ -42,6 +42,7 @@ import TaskSelectionHost from '@/components/task/TaskSelectionHost.vue'
 import { useTaskStore } from '@/stores/task'
 import { usePreferenceStore } from '@/stores/preference'
 import { useAppMessage } from '@/composables/useAppMessage'
+import { tempFilesDirProblem } from '@/composables/useTempCache'
 import { NModal, NButton, NCheckbox, NProgress, NPagination, useDialog } from 'naive-ui'
 
 import { useAppEvents } from '@/composables/useAppEvents'
@@ -461,6 +462,14 @@ async function checkShutdownCondition() {
   }
 }
 
+/** An unusable download cache leaves downloads written in place; say so at startup. */
+async function warnIfTempCacheUnusable() {
+  const dir = preferenceStore.config.tempFilesDir
+  if (!dir.trim()) return
+  const problem = await tempFilesDirProblem(dir)
+  if (problem) message.warning(t('preferences.temp-files-dir-unusable', { error: problem }), { closable: true })
+}
+
 onMounted(async () => {
   // Platform is initialised by usePlatform() singleton — no per-component call needed.
 
@@ -616,6 +625,8 @@ onMounted(async () => {
       }
     }
   }
+
+  void warnIfTempCacheUnusable()
 
   unlistenTaskMonitor = [
     await listen<string>('bt-selection:error', ({ payload }) => message.error(payload)),

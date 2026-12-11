@@ -13,8 +13,9 @@ import { useHistoryStore } from '@/stores/history'
 import { useAdvancedActions } from '@/composables/useAdvancedActions'
 import { useEngineRestart } from '@/composables/useEngineRestart'
 import { relaunch } from '@tauri-apps/plugin-process'
-import { appDataDir, appLogDir, join, tempDir } from '@tauri-apps/api/path'
-import { APP_LOG_LEVELS, ARIA2_LOG_LEVELS } from '@shared/constants'
+import { appDataDir, appLogDir, join } from '@tauri-apps/api/path'
+import { APP_LOG_LEVELS, ARIA2_LOG_LEVELS, DEFAULT_APP_CONFIG } from '@shared/constants'
+import { tempFilesDirProblem } from '@/composables/useTempCache'
 import { buildAdvancedForm, buildAdvancedSystemConfig, randomRpcPort } from '@/composables/useAdvancedPreference'
 import { generateConfigSecret } from '@shared/utils/configHydration'
 import {
@@ -74,12 +75,17 @@ const extensionDownloadBehaviorOptions = computed(() => [
 const aria2ConfPath = ref('')
 const engineStatePath = ref('')
 const logPath = ref('')
-const defaultTempPath = ref('')
 
 const { form, isDirty, handleSave, handleReset, resetSnapshot } = usePreferenceForm({
   buildForm,
   buildSystemConfig: buildAdvancedSystemConfig,
   beforeSave: async (f) => {
+    // The download cache must be writable before the engine is told to use it.
+    const tempProblem = await tempFilesDirProblem(f.tempFilesDir)
+    if (tempProblem) {
+      message.error(t('preferences.temp-files-dir-invalid', { error: tempProblem }), { closable: true })
+      return false
+    }
     // Only warn when user actively clears the secret (non-empty → empty).
     // If it was already empty before this edit session, no need to re-warn.
     const prevSecret = preferenceStore.config.rpcSecret
@@ -234,11 +240,6 @@ async function loadPaths() {
   } catch (e) {
     logger.debug('Advanced.loadLogPath', e)
   }
-  try {
-    defaultTempPath.value = await tempDir()
-  } catch (e) {
-    logger.debug('Advanced.loadTempPath', e)
-  }
 }
 
 function onRpcPortDice() {
@@ -268,8 +269,8 @@ async function handleSelectTempDir() {
   if (typeof selected === 'string') form.value.tempFilesDir = selected
 }
 
-function handleClearTempDir() {
-  form.value.tempFilesDir = ''
+function handleResetTempDir() {
+  form.value.tempFilesDir = DEFAULT_APP_CONFIG.tempFilesDir
 }
 
 // ─── Advanced Actions (delegated to composable) ─────────────────────
@@ -434,18 +435,25 @@ onMounted(async () => {
         <NFormItem :label="t('preferences.allow-remote-access')">
           <NSwitch v-model:value="form.allowRemoteAccess" />
         </NFormItem>
-        <NFormItem :label="t('preferences.temp-files-dir')">
+        <NFormItem>
+          <template #label>
+            <PreferenceHintLabel
+              :label="t('preferences.temp-files-dir')"
+              :hint="t('preferences.temp-files-dir-hint')"
+            />
+          </template>
           <NInputGroup>
             <NInput
-              :value="form.tempFilesDir || defaultTempPath"
+              :value="form.tempFilesDir"
               readonly
               class="pref-control-full"
-              :placeholder="defaultTempPath"
+              :placeholder="t('preferences.temp-files-dir-off')"
             />
             <NButton
               :title="t('app.menu-copy')"
               class="pref-icon-button"
-              @click="copyToClipboard(form.tempFilesDir || defaultTempPath, t('preferences.temp-files-dir'))"
+              :disabled="!form.tempFilesDir"
+              @click="copyToClipboard(form.tempFilesDir, t('preferences.temp-files-dir'))"
             >
               <template #icon>
                 <NIcon :size="14"><CopyOutline /></NIcon>
@@ -456,7 +464,12 @@ onMounted(async () => {
                 <NIcon :size="14"><FolderOpenOutline /></NIcon>
               </template>
             </NButton>
-            <NButton v-if="form.tempFilesDir" quaternary class="pref-icon-button" @click="handleClearTempDir">
+            <NButton
+              v-if="form.tempFilesDir !== DEFAULT_APP_CONFIG.tempFilesDir"
+              quaternary
+              class="pref-icon-button"
+              @click="handleResetTempDir"
+            >
               {{ t('preferences.ua-reset') }}
             </NButton>
           </NInputGroup>

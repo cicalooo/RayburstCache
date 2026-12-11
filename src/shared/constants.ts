@@ -208,6 +208,11 @@ export const TRACKER_SOURCE_OPTIONS = [
 
 export const DEFAULT_TRACKER_SOURCE = TRACKER_SOURCE_OPTIONS.map((source) => source.value)
 
+/** RayburstCache's download cache on Linux: a fast drive for in-progress files. */
+export const LINUX_TEMP_FILES_DIR = '/mnt/FAST/rayburst/inprogress'
+const IS_LINUX_WEBVIEW =
+  typeof navigator !== 'undefined' && /\blinux\b/i.test(navigator.userAgent) && !/android/i.test(navigator.userAgent)
+
 export const DEFAULT_APP_CONFIG = {
   // ── Appearance ──────────────────────────────────────────────────
   theme: 'auto' as const,
@@ -360,7 +365,9 @@ export const DEFAULT_APP_CONFIG = {
   aria2LogLevel: 'info' as const,
   cookie: '',
   runMode: '',
-  tempFilesDir: '',
+  // Unfinished downloads are staged here and moved to their save folder once
+  // complete. Linux only by default; elsewhere they are written in place.
+  tempFilesDir: IS_LINUX_WEBVIEW ? LINUX_TEMP_FILES_DIR : '',
 
   // ── Tracker ───────────────────────────────────────────────────
   btTrackerAutoSync: true,
